@@ -317,7 +317,7 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
             </AnimatePresence>
 
             {/* Quick Server Actions Bar */}
-            <div className="flex items-center gap-4 bg-surface-variant/10 border border-outline-variant/20 rounded-3xl p-2 px-4 shadow-sm">
+            <div className="flex flex-wrap items-center gap-3 bg-surface-variant/10 border border-outline-variant/20 rounded-3xl p-2 px-4 shadow-sm">
                 <div className="flex items-center gap-2 px-2 border-r border-outline-variant/30 mr-2">
                     <Shield size={16} className="text-primary/60" />
                     <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant/40">{t('home.server_hub.title')}</span>

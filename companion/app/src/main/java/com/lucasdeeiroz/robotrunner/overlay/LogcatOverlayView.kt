@@ -4,7 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
@@ -138,6 +138,7 @@ fun LogcatOverlayView(
 
                 // Expanded Logs
                 if (isExpanded) {
+                    val reversedLogs = remember(logs) { logs.reversed() }
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -145,7 +146,10 @@ fun LogcatOverlayView(
                             .padding(4.dp),
                         reverseLayout = true
                     ) {
-                        items(logs.reversed()) { log ->
+                        itemsIndexed(
+                            items = reversedLogs,
+                            key = { idx, log -> "${idx}_${log.timestamp}_${log.tag}_${log.message.hashCode()}" }
+                        ) { _, log ->
                             Text(
                                 text = "[${log.level.name.take(1)}] ${log.tag}: ${log.message}",
                                 fontSize = 9.sp,

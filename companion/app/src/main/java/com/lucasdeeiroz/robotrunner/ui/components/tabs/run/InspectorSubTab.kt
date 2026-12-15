@@ -279,7 +279,7 @@ fun InspectorSubTab() {
                                 )
                             }
 
-                            OutlinedButton(
+                            OutlinedIconButton(
                                 onClick = {
                                     UiInspectorEngine.clearRecordedSteps()
                                     Toast.makeText(
@@ -288,8 +288,9 @@ fun InspectorSubTab() {
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 },
+                                modifier = Modifier.size(44.dp),
                                 shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                                colors = IconButtonDefaults.outlinedIconButtonColors(contentColor = MaterialTheme.colorScheme.error),
                                 border = androidx.compose.foundation.BorderStroke(
                                     1.dp,
                                     MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
@@ -297,14 +298,8 @@ fun InspectorSubTab() {
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.DeleteOutline,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = stringResource(id = R.string.inspector_btn_clear_steps),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
+                                    contentDescription = stringResource(id = R.string.inspector_btn_clear_steps),
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }

@@ -1,5 +1,7 @@
 package com.lucasdeeiroz.robotrunner.logcat
 
+import androidx.compose.runtime.Immutable
+
 enum class LogLevel {
     VERBOSE,
     DEBUG,
@@ -10,6 +12,7 @@ enum class LogLevel {
     UNKNOWN
 }
 
+@Immutable
 data class LogcatMessage(
     val timestamp: String,
     val pid: String,

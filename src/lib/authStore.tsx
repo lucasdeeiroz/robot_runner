@@ -86,7 +86,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const apiKey = import.meta.env.VITE_FIREBASE_API_KEY;
           
           const bridgeUrl = `https://${projectID}.firebaseapp.com/login.html?port=${port}&apiKey=${apiKey}`;
-          console.log("Opening bridge URL:", bridgeUrl);
+          console.log(`Opening Firebase auth bridge on port ${port}`);
           openUrl(bridgeUrl);
         });
 

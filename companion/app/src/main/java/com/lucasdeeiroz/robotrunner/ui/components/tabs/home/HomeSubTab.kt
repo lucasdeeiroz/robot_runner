@@ -65,47 +65,42 @@ fun HomeSubTab(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                ) {
                     androidx.compose.material3.Icon(
                         imageVector = androidx.compose.material.icons.Icons.Default.Build,
-                        contentDescription = "Server",
-                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = stringResource(id = R.string.tab_sync_center).uppercase(),
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                        letterSpacing = 0.8.sp,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
                     )
                 }
 
-                Button(
+                FilledIconButton(
                     onClick = onToggleServer,
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
+                    colors = IconButtonDefaults.filledIconButtonColors(
                         containerColor = if (telemetry.isServerRunning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                         contentColor = if (telemetry.isServerRunning) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary
                     ),
-                    modifier = Modifier.height(36.dp)
+                    modifier = Modifier.size(44.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = if (telemetry.isServerRunning) stringResource(id = R.string.btn_stop_rest_server) else stringResource(id = R.string.btn_start_rest_server),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp
-                        )
-                        if (telemetry.isServerRunning) {
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .background(Color.White, CircleShape)
-                            )
-                        }
-                    }
+                    Icon(
+                        imageVector = if (telemetry.isServerRunning) Icons.Default.Stop else Icons.Default.PlayArrow,
+                        contentDescription = if (telemetry.isServerRunning) stringResource(id = R.string.btn_stop_rest_server) else stringResource(id = R.string.btn_start_rest_server),
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
             if (telemetry.isServerRunning) {

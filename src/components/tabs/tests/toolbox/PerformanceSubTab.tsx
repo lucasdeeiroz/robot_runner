@@ -490,7 +490,7 @@ export const PerformanceSubTab = React.memo(function PerformanceSubTab({
                                     {/* CPU Card */}
                                     <Card title={t('performance.cpu')} icon={<Cpu size={24} className="text-blue-500" />}>
                                         <div className="flex items-end gap-2 mt-2">
-                                            <span className="text-4xl font-bold text-on-surface/50">
+                                            <span className="text-4xl font-bold text-on-surface/90">
                                                 {formatRate(stats.cpu_usage, '%', t('performance.load'))}
                                             </span>
                                         </div>
@@ -500,7 +500,7 @@ export const PerformanceSubTab = React.memo(function PerformanceSubTab({
                                     {/* RAM Card */}
                                     <Card title={t('performance.ram')} icon={<CircuitBoard size={24} className="text-purple-500" />}>
                                         <div className="flex items-end gap-2 mt-2">
-                                            <span className="text-4xl font-bold text-on-surface/50">
+                                            <span className="text-4xl font-bold text-on-surface/90">
                                                 {formatBytes(stats.ram_used, false)}
                                             </span>
                                             <span className="text-xs text-on-surface-variant/80 mb-1">
@@ -548,7 +548,7 @@ export const PerformanceSubTab = React.memo(function PerformanceSubTab({
                                         {/* App CPU */}
                                         <Card title={`${t('performance.cpu')} (App)`} icon={<Cpu size={24} className="text-orange-500" />}>
                                             <div className="flex items-end gap-2 mt-2">
-                                                <span className="text-4xl font-bold text-on-surface/50">
+                                                <span className="text-4xl font-bold text-on-surface/90">
                                                     {formatRate(stats.app_stats.cpu_usage, '%')}
                                                 </span>
                                             </div>
@@ -558,7 +558,7 @@ export const PerformanceSubTab = React.memo(function PerformanceSubTab({
                                         {/* App RAM */}
                                         <Card title={`${t('performance.ram')} (App)`} icon={<CircuitBoard size={24} className="text-pink-500" />}>
                                             <div className="flex items-end gap-2 mt-2">
-                                                <span className="text-4xl font-bold text-on-surface/50">
+                                                <span className="text-4xl font-bold text-on-surface/90">
                                                     {formatBytes(stats.app_stats.ram_used)}
                                                 </span>
                                             </div>
@@ -569,7 +569,7 @@ export const PerformanceSubTab = React.memo(function PerformanceSubTab({
                                         {/* App FPS */}
                                         <Card title={t('performance.fps', 'FPS')} icon={<Eye size={24} className="text-success" />}>
                                             <div className="flex items-end gap-2 mt-2">
-                                                <span className="text-4xl font-bold text-on-surface/50">
+                                                <span className="text-4xl font-bold text-on-surface/90">
                                                     {formatFPS(stats.app_stats.fps)}
                                                 </span>
                                             </div>

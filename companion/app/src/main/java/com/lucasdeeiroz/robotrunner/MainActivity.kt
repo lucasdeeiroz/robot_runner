@@ -17,24 +17,11 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.core.content.FileProvider
-import com.lucasdeeiroz.robotrunner.checkup.HardwareCheckupRunner
-import com.lucasdeeiroz.robotrunner.checkup.LocalCheckupResult
-import com.lucasdeeiroz.robotrunner.checkup.PdfReportGenerator
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lucasdeeiroz.robotrunner.hardware.HardwareSpecsProvider
-import com.lucasdeeiroz.robotrunner.model.LiveTelemetry
+import com.lucasdeeiroz.robotrunner.ui.CompanionMainViewModel
 import java.io.File
 import java.net.NetworkInterface
 import java.util.Collections
@@ -59,6 +46,7 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
+            companionService?.onStatusChangedListener = null
             companionService = null
             isBound = false
             isServerRunning = false
@@ -92,24 +80,14 @@ class MainActivity : ComponentActivity() {
 
         handleStartServerIntent(intent)
 
-        val checkupRunner = HardwareCheckupRunner(this)
-        val pdfGenerator = PdfReportGenerator(this)
-
         setContent {
-            var telemetry by remember { mutableStateOf(LiveTelemetry()) }
-
-            LaunchedEffect(Unit) {
-                while (true) {
-                    telemetry = HardwareSpecsProvider.getLiveTelemetry(
-                        context = this@MainActivity,
-                        isServerRunning = isServerRunning,
-                        activeClients = activeClients
-                    )
-                    kotlinx.coroutines.delay(2000)
-                }
+            val mainViewModel: CompanionMainViewModel = viewModel()
+            LaunchedEffect(isServerRunning, activeClients) {
+                mainViewModel.updateServerStatus(isServerRunning, activeClients)
             }
 
-            val additionalSpecs by HardwareSpecsProvider.additionalSpecsFlow.collectAsState()
+            val telemetry by mainViewModel.telemetry.collectAsStateWithLifecycle()
+            val additionalSpecs by HardwareSpecsProvider.additionalSpecsFlow.collectAsStateWithLifecycle()
             val detailedSpecs = remember(additionalSpecs) { HardwareSpecsProvider.getDetailedSpecs(this@MainActivity, additionalSpecs) }
 
             HomePage(
@@ -189,12 +167,14 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        companionService?.onStatusChangedListener = null
         if (isBound) {
             try {
                 unbindService(connection)
             } catch (ignored: Exception) {}
             isBound = false
         }
+        companionService = null
         super.onDestroy()
     }
 
@@ -218,131 +198,5 @@ class MainActivity : ComponentActivity() {
             }
         } catch (ignored: Exception) {}
         return "127.0.0.1"
-    }
-}
-
-@Composable
-fun CompanionAppUI(
-    isServerRunning: Boolean,
-    activeClients: Int,
-    ipAddress: String,
-    port: Int,
-    onToggleService: () -> Unit
-) {
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = Color(0xFF6366F1),
-            surface = MaterialTheme.colorScheme.surface,
-            background = Color(0xFF090D16)
-        )
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                // Header
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(top = 16.dp)
-                ) {
-                    Text(
-                        text = stringResource(id = R.string.app_name),
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Mobile Companion Agent",
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                // Main Status Card
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(16.dp)
-                                .background(
-                                    color = if (isServerRunning) {
-                                        if (activeClients > 0) Color(0xFF10B981) else Color(0xFF3B82F6)
-                                    } else Color(0xFFEF4444),
-                                    shape = RoundedCornerShape(8.dp)
-                                )
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Text(
-                            text = if (isServerRunning) {
-                                if (activeClients > 0) stringResource(id = R.string.status_connected) else stringResource(id = R.string.status_server_ready)
-                            } else "Server Stopped",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(text = "ADB Port", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-                            Text(text = "$port", color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(text = "Device IP", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-                            Text(text = ipAddress, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-
-                // Controls Column
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Button(
-                        onClick = onToggleService,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isServerRunning) Color(0xFFDC2626) else Color(0xFF4F46E5)
-                        )
-                    ) {
-                        Text(
-                            text = if (isServerRunning) stringResource(id = R.string.btn_stop_service) else stringResource(id = R.string.btn_start_service),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-        }
     }
 }

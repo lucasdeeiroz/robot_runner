@@ -125,6 +125,7 @@ object RrtNotificationManager {
                         .setSubText("$percent%")
                         .setOngoing(true)
                         .setOnlyAlertOnce(true)
+                        .setLocalOnly(true)
                         .setShowWhen(true)
                         .setCategory(Notification.CATEGORY_PROGRESS)
                         .setContentIntent(pendingIntent)
@@ -145,6 +146,10 @@ object RrtNotificationManager {
                         builder.javaClass.getMethod("setRequestLiveUpdate", Boolean::class.javaPrimitiveType)
                             .invoke(builder, true)
                     } catch (_: Throwable) {}
+                    try {
+                        builder.javaClass.getMethod("setShortCriticalText", String::class.java)
+                            .invoke(builder, "$percent%")
+                    } catch (_: Throwable) {}
 
                     val extras = builder.extras
                     extras.putBoolean("android.requestPromotedOngoing", true)
@@ -160,6 +165,7 @@ object RrtNotificationManager {
                         .invoke(builder, progressStyle)
 
                     val notification = builder.build()
+                    notification.flags = notification.flags or 0x40000 // Notification.FLAG_PROMOTED_ONGOING
                     notificationManager.notify(NOTIFICATION_ID, notification)
                     com.lucasdeeiroz.robotrunner.CompanionServerService.instance?.updateForegroundNotification(notification)
                     Log.i(TAG, "Successfully dispatched Android 16 ProgressStyle Live Update notification!")
