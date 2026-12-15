@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FlashOff
@@ -48,10 +49,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -68,12 +73,27 @@ enum class StopwatchMode { LOGCAT, SCANNER }
 
 @Composable
 fun StopwatchSubTab() {
-    var currentMode by remember { mutableStateOf(StopwatchMode.LOGCAT) }
+    var currentMode by remember {
+        mutableStateOf(
+            if (ScannerStopwatchEngine.isScanning) StopwatchMode.SCANNER else StopwatchMode.LOGCAT
+        )
+    }
+    val isScanning by ScannerStopwatchEngine.isScanningFlow.collectAsStateWithLifecycle()
+
+    LaunchedEffect(isScanning) {
+        if (isScanning) {
+            currentMode = StopwatchMode.SCANNER
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        ScannerStopwatchEngine.navigateToScannerFlow.collect {
+            currentMode = StopwatchMode.SCANNER
+        }
+    }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(bottom = 100.dp),
+        modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // Mode Selector
@@ -184,7 +204,9 @@ fun RedrawStopwatchContent() {
     }
 
     Column(
-        modifier = Modifier.verticalScroll(rememberScrollState()),
+        modifier = Modifier
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 100.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Card(
@@ -478,7 +500,9 @@ fun LogcatStopwatchContent() {
     }
 
     Column(
-        modifier = Modifier.verticalScroll(rememberScrollState()),
+        modifier = Modifier
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 100.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Card(
@@ -674,15 +698,27 @@ fun LogcatStopwatchContent() {
 @Composable
 fun ScannerStopwatchContent() {
     val context = LocalContext.current
+    val view = LocalView.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
 
-    val startMode by ScannerStopwatchEngine.startModeFlow.collectAsState()
-    val isTorchEnabled by ScannerStopwatchEngine.isTorchEnabledFlow.collectAsState()
-    val isScanning by ScannerStopwatchEngine.isScanningFlow.collectAsState()
-    val pendingLap by ScannerStopwatchEngine.pendingLapFlow.collectAsState()
-    val laps by ScannerStopwatchEngine.lapsFlow.collectAsState()
-    val estimatedDistance by ScannerStopwatchEngine.estimatedDistanceCmFlow.collectAsState()
+    // Keep the device display awake while Scanner Stopwatch is active (prevents sleep during 600-read tests)
+    DisposableEffect(Unit) {
+        view.keepScreenOn = true
+        onDispose {
+            view.keepScreenOn = false
+        }
+    }
+
+    val startMode by ScannerStopwatchEngine.startModeFlow.collectAsStateWithLifecycle()
+    val isTorchEnabled by ScannerStopwatchEngine.isTorchEnabledFlow.collectAsStateWithLifecycle()
+    val isScanning by ScannerStopwatchEngine.isScanningFlow.collectAsStateWithLifecycle()
+    val pendingLap by ScannerStopwatchEngine.pendingLapFlow.collectAsStateWithLifecycle()
+    val laps by ScannerStopwatchEngine.lapsFlow.collectAsStateWithLifecycle()
+    val estimatedDistance by ScannerStopwatchEngine.estimatedDistanceCmFlow.collectAsStateWithLifecycle()
+    val batchState by ScannerStopwatchEngine.batchStateFlow.collectAsStateWithLifecycle()
+    var selectedBatchMode by remember { mutableStateOf(ScannerBatchMode.HOT) }
+    var batchCountInput by remember { mutableStateOf("100") }
 
     val cameraExecutor = remember {
         Executors.newSingleThreadExecutor { runnable ->
@@ -733,7 +769,10 @@ fun ScannerStopwatchContent() {
     }
 
     Column(
-        modifier = Modifier.verticalScroll(rememberScrollState()),
+        modifier = Modifier
+            .verticalScroll(rememberScrollState())
+            .imePadding()
+            .padding(bottom = 100.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // Mode & Flash Controls Card (Available BEFORE test starts)
@@ -767,38 +806,26 @@ fun ScannerStopwatchContent() {
                         )
                     }
 
-                    // Torch Toggle Button (Always accessible before & during test)
-                    Surface(
-                        color = if (isTorchEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .clickable {
-                                val next = !isTorchEnabled
-                                ScannerStopwatchEngine.setTorchEnabled(next)
-                                try {
-                                    activeCamera?.cameraControl?.enableTorch(next)
-                                } catch (_: Throwable) {}
-                            }
-                            .padding(4.dp)
+                    // Torch Toggle Button (Icon-only, always accessible before & during test)
+                    FilledTonalIconButton(
+                        onClick = {
+                            val next = !isTorchEnabled
+                            ScannerStopwatchEngine.setTorchEnabled(next)
+                            try {
+                                activeCamera?.cameraControl?.enableTorch(next)
+                            } catch (_: Throwable) {}
+                        },
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = if (isTorchEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                            contentColor = if (isTorchEnabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
+                        modifier = Modifier.size(44.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (isTorchEnabled) Icons.Default.FlashOn else Icons.Default.FlashOff,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = if (isTorchEnabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = if (isTorchEnabled) stringResource(id = R.string.scanner_torch_on) else stringResource(id = R.string.scanner_torch_off),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isTorchEnabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Icon(
+                            imageVector = if (isTorchEnabled) Icons.Default.FlashOn else Icons.Default.FlashOff,
+                            contentDescription = if (isTorchEnabled) stringResource(id = R.string.scanner_torch_on) else stringResource(id = R.string.scanner_torch_off),
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                 }
 
@@ -862,6 +889,166 @@ fun ScannerStopwatchContent() {
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+
+        // Automated Standalone Batch Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = stringResource(id = R.string.header_scanner_batch),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = stringResource(id = R.string.desc_scanner_batch),
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Text(
+                    text = stringResource(id = R.string.label_batch_mode),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                val modes = listOf(
+                    ScannerBatchMode.HOT to R.string.scanner_mode_hot,
+                    ScannerBatchMode.COLD to R.string.scanner_mode_cold,
+                    ScannerBatchMode.BOTH to R.string.scanner_batch_mode_both
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    modes.forEach { (bMode, labelRes) ->
+                        val isSelected = selectedBatchMode == bMode
+                        Surface(
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable(enabled = batchState?.isRunning != true) {
+                                    selectedBatchMode = bMode
+                                }
+                        ) {
+                            Text(
+                                text = stringResource(id = labelRes),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    text = stringResource(id = R.string.label_batch_quantity),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    listOf(20, 50, 100, 200, 500, 600).forEach { qty ->
+                        val isSelected = batchCountInput == qty.toString()
+                        Surface(
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.clickable(enabled = batchState?.isRunning != true) {
+                                batchCountInput = qty.toString()
+                            }
+                        ) {
+                            Text(
+                                text = "$qty",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = batchCountInput,
+                    onValueChange = { next ->
+                        batchCountInput = next.filter { it.isDigit() }.take(4)
+                    },
+                    enabled = batchState?.isRunning != true,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    label = { Text(text = stringResource(id = R.string.label_batch_quantity), fontSize = 11.sp) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                batchState?.takeIf { it.isRunning }?.let { state ->
+                    LinearProgressIndicator(
+                        progress = { (state.currentRound.toFloat() / state.totalRounds.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        text = stringResource(
+                            id = R.string.scanner_batch_progress,
+                            state.currentRound,
+                            state.totalRounds,
+                            state.label.ifEmpty { state.currentMode }
+                        ),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                if (batchState?.isRunning == true) {
+                    Button(
+                        onClick = { ScannerStopwatchEngine.stopStandaloneBatch() },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(id = R.string.btn_stop_scanner_batch),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                } else {
+                    Button(
+                        onClick = {
+                            if (hasCameraPermission) {
+                                val targetCount = batchCountInput.toIntOrNull()?.coerceIn(1, 5000) ?: 100
+                                ScannerStopwatchEngine.startCustomStandaloneBatch(targetCount, selectedBatchMode, coroutineScope)
+                            } else {
+                                launcher.launch(Manifest.permission.CAMERA)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(id = R.string.btn_start_scanner_batch),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
 
@@ -999,7 +1186,7 @@ fun ScannerStopwatchContent() {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .aspectRatio(1.2f)
+                                .heightIn(min = 180.dp, max = 240.dp)
                                 .clip(RoundedCornerShape(12.dp))
                         ) {
                             AndroidView(
@@ -1055,6 +1242,7 @@ fun ScannerStopwatchContent() {
                                 modifier = Modifier
                                     .align(Alignment.TopStart)
                                     .padding(12.dp)
+                                    .widthIn(max = 135.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -1073,6 +1261,8 @@ fun ScannerStopwatchContent() {
                                         },
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                         color = if (estimatedDistance != null && estimatedDistance!! in 15..30) {
                                             MaterialTheme.colorScheme.primary
                                         } else {
@@ -1089,11 +1279,14 @@ fun ScannerStopwatchContent() {
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
                                     .padding(12.dp)
+                                    .widthIn(max = 135.dp)
                             ) {
                                 Text(
                                     text = if (isScanning) stringResource(id = R.string.status_measuring) else stringResource(id = R.string.status_camera_ready),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     color = if (isScanning) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
@@ -1213,34 +1406,44 @@ fun ScannerStopwatchContent() {
         // Session Summary Statistics Cards (Min, Avg, Max, P95)
         val summary = remember(laps) { ScannerStopwatchEngine.getSessionSummary() }
         summary?.let { sess ->
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                StatCard(
-                    label = stringResource(id = R.string.label_min_delta),
-                    value = "${sess.minLatencyMs} ms",
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.weight(1f)
-                )
-                StatCard(
-                    label = stringResource(id = R.string.label_avg_delta),
-                    value = "${sess.avgLatencyMs} ms",
-                    color = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.weight(1f)
-                )
-                StatCard(
-                    label = stringResource(id = R.string.label_max_delta),
-                    value = "${sess.maxLatencyMs} ms",
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.weight(1f)
-                )
-                StatCard(
-                    label = stringResource(id = R.string.label_p95_delta),
-                    value = "${sess.p95LatencyMs} ms",
-                    color = MaterialTheme.colorScheme.tertiary,
-                    modifier = Modifier.weight(1f)
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    StatCard(
+                        label = stringResource(id = R.string.label_min_delta),
+                        value = "${sess.minLatencyMs} ms",
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    StatCard(
+                        label = stringResource(id = R.string.label_avg_delta),
+                        value = "${sess.avgLatencyMs} ms",
+                        color = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    StatCard(
+                        label = stringResource(id = R.string.label_max_delta),
+                        value = "${sess.maxLatencyMs} ms",
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.weight(1f)
+                    )
+                    StatCard(
+                        label = stringResource(id = R.string.label_p95_delta),
+                        value = "${sess.p95LatencyMs} ms",
+                        color = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
 
@@ -1278,28 +1481,58 @@ fun ScannerStopwatchContent() {
 
                 if (laps.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(6.dp))
-                    Button(
-                        onClick = {
-                            coroutineScope.launch {
-                                val file = ScannerStopwatchEngine.exportSessionJson(context)
-                                if (file != null) {
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.msg_scanner_exported, file.name),
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                }
-                            }
-                        },
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
-                        shape = RoundedCornerShape(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(
-                            text = stringResource(id = R.string.btn_export_scanner_benchmark),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Button(
+                            onClick = {
+                                coroutineScope.launch {
+                                    val file = ScannerReportExporter.exportCsv(laps)
+                                    if (file != null) {
+                                        Toast.makeText(context, context.getString(R.string.msg_scanner_exported, file.name), Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+                        ) {
+                            Text(text = stringResource(id = R.string.btn_export_csv), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Button(
+                            onClick = {
+                                coroutineScope.launch {
+                                    val file = ScannerReportExporter.exportXlsx(laps)
+                                    if (file != null) {
+                                        Toast.makeText(context, context.getString(R.string.msg_scanner_exported, file.name), Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+                        ) {
+                            Text(text = stringResource(id = R.string.btn_export_xlsx), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Button(
+                            onClick = {
+                                coroutineScope.launch {
+                                    val file = ScannerReportExporter.exportDocx(laps)
+                                    if (file != null) {
+                                        Toast.makeText(context, context.getString(R.string.msg_scanner_exported, file.name), Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+                        ) {
+                            Text(text = stringResource(id = R.string.btn_export_docx), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                 }
@@ -1311,8 +1544,17 @@ fun ScannerStopwatchContent() {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        laps.reversed().forEach { lap ->
+                    val reversedLaps = remember(laps) { laps.asReversed() }
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 340.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(
+                            items = reversedLaps,
+                            key = { it.lapNumber }
+                        ) { lap ->
                             ScannerLapItemRow(lap = lap)
                         }
                     }

@@ -10,7 +10,9 @@ import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -106,6 +108,7 @@ fun AppsSubTab() {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .padding(bottom = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -113,24 +116,24 @@ fun AppsSubTab() {
             FilterChip(
                 selected = selectedFilter == 0,
                 onClick = { selectedFilter = 0 },
-                label = { Text(text = stringResource(id = R.string.chip_all_apps), fontSize = 12.sp) }
+                label = { Text(text = stringResource(id = R.string.chip_all_apps), fontSize = 12.sp, maxLines = 1) }
             )
             FilterChip(
                 selected = selectedFilter == 1,
                 onClick = { selectedFilter = 1 },
-                label = { Text(text = stringResource(id = R.string.chip_user_apps), fontSize = 12.sp) }
+                label = { Text(text = stringResource(id = R.string.chip_user_apps), fontSize = 12.sp, maxLines = 1) }
             )
             FilterChip(
                 selected = selectedFilter == 2,
                 onClick = { selectedFilter = 2 },
-                label = { Text(text = stringResource(id = R.string.chip_system_apps), fontSize = 12.sp) }
+                label = { Text(text = stringResource(id = R.string.chip_system_apps), fontSize = 12.sp, maxLines = 1) }
             )
-            Spacer(modifier = Modifier.weight(1f))
             // Sort Button
             TextButton(onClick = { sortBy = if (sortBy == 0) 1 else 0 }) {
                 Text(
                     text = if (sortBy == 0) stringResource(id = R.string.sort_by_name) else stringResource(id = R.string.sort_by_package),
                     fontSize = 12.sp,
+                    maxLines = 1,
                     color = MaterialTheme.colorScheme.primary
                 )
             }

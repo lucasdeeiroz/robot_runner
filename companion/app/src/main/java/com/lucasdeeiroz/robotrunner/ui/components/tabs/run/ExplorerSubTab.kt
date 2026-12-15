@@ -323,23 +323,20 @@ fun ExplorerSubTab() {
                             }
 
                             if (report.discoveredScreens.isNotEmpty() || report.totalActionsCount > 0) {
-                                OutlinedButton(
+                                OutlinedIconButton(
                                     onClick = {
                                         AutonomousExplorerEngine.resetState()
                                         targetPackageInput = ""
                                     },
-                                    modifier = Modifier.height(42.dp),
+                                    modifier = Modifier.size(44.dp),
                                     shape = RoundedCornerShape(10.dp),
-                                    contentPadding = PaddingValues(horizontal = 14.dp),
                                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                                 ) {
-                                    Icon(imageVector = Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = stringResource(id = R.string.btn_reset_exploration),
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1
+                                    Icon(
+                                        imageVector = Icons.Rounded.RestartAlt,
+                                        contentDescription = stringResource(id = R.string.btn_reset_exploration),
+                                        modifier = Modifier.size(20.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }

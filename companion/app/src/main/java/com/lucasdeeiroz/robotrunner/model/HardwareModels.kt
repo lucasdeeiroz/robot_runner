@@ -1,5 +1,8 @@
 package com.lucasdeeiroz.robotrunner.model
 
+import androidx.compose.runtime.Immutable
+
+@Immutable
 data class LiveTelemetry(
     val cpuUsagePercent: Int = 0,
     val ramUsedMb: Long = 0L,

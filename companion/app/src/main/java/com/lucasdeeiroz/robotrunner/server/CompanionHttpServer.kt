@@ -571,6 +571,38 @@ class CompanionHttpServer(
                         
                         when (action) {
                             "clearLaps" -> engine.clearLaps()
+                            "openScanner" -> {
+                                engine.requestNavigateToScanner()
+                            }
+                            "setMode" -> {
+                                val modeStr = json.get("mode")?.asString?.uppercase()
+                                val mode = if (modeStr == "COLD") {
+                                    com.lucasdeeiroz.robotrunner.stopwatch.ScannerStartMode.COLD
+                                } else {
+                                    com.lucasdeeiroz.robotrunner.stopwatch.ScannerStartMode.HOT
+                                }
+                                engine.setStartMode(mode)
+                            }
+                            "startRound" -> {
+                                val modeStr = json.get("mode")?.asString?.uppercase()
+                                val mode = if (modeStr == "COLD") {
+                                    com.lucasdeeiroz.robotrunner.stopwatch.ScannerStartMode.COLD
+                                } else if (modeStr == "HOT") {
+                                    com.lucasdeeiroz.robotrunner.stopwatch.ScannerStartMode.HOT
+                                } else {
+                                    engine.startModeFlow.value
+                                }
+                                val autoSave = json.get("autoSave")?.asBoolean ?: false
+                                engine.requestNavigateToScanner()
+                                engine.setStartMode(mode)
+                                engine.startRound(mode = mode, autoSave = autoSave)
+                            }
+                            "savePendingLap" -> engine.savePendingLap()
+                            "discardPendingLap" -> engine.discardPendingLap()
+                            "stopSession" -> {
+                                engine.stopStandaloneBatch()
+                                engine.stopSession()
+                            }
                         }
                         
                         JsonObject().apply { addProperty("status", "ok") }
@@ -588,11 +620,22 @@ class CompanionHttpServer(
             "/stopwatch/scanner/laps" -> {
                 try {
                     val engine = com.lucasdeeiroz.robotrunner.stopwatch.ScannerStopwatchEngine
+                    val batch = engine.batchStateFlow.value
+                    val since = session.parms["since"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+                    val snapshot = engine.getLapsSnapshot()
+                    val deltaLaps = if (since in 1..snapshot.size) {
+                        snapshot.subList(since, snapshot.size)
+                    } else {
+                        snapshot
+                    }
                     JsonObject().apply {
                         addProperty("status", "ok")
-                        add("laps", gson.toJsonTree(engine.getLapsSnapshot()))
+                        addProperty("totalLapsCount", snapshot.size)
+                        add("laps", gson.toJsonTree(deltaLaps))
                         add("pendingLap", gson.toJsonTree(engine.pendingLap))
                         addProperty("isScanning", engine.isScanning)
+                        addProperty("isStandaloneBatch", batch?.let { it.isRunning && it.isStandalone } ?: false)
+                        add("batchState", gson.toJsonTree(batch))
                     }
                 } catch (e: Throwable) {
                     JsonObject().apply {

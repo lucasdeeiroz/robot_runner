@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Trash2, AlertTriangle, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import clsx from "clsx";
@@ -31,6 +32,17 @@ export function ConfirmationModal({
 }: ConfirmationModalProps) {
     const { t } = useTranslation();
 
+    useEffect(() => {
+        if (!isOpen) return;
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape' && !isLoading) {
+                onClose();
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [isOpen, isLoading, onClose]);
+
     return createPortal(
         <AnimatePresence>
             {isOpen && (
@@ -43,6 +55,9 @@ export function ConfirmationModal({
                         className="fixed inset-0 bg-black/50 backdrop-blur-sm"
                     />
                     <motion.div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label={title}
                         initial={{ opacity: 0, scale: 0.95 }}
                         animate={{ opacity: 1, scale: 1 }}
                         exit={{ opacity: 0, scale: 0.95 }}
@@ -53,6 +68,7 @@ export function ConfirmationModal({
                             variant="ghost" 
                             size="icon"
                             onClick={onClose}
+                            aria-label={t('common.close', 'Close')}
                             className="absolute top-4 right-4 w-8 h-8 text-on-surface/80 hover:text-on-surface-variant/80"
                             disabled={isLoading}
                         >
@@ -88,13 +104,13 @@ export function ConfirmationModal({
                                     onClick={onConfirm}
                                     disabled={isLoading}
                                     className={clsx(
-                                        "flex-1 px-4 py-2 text-on-primary rounded-2xl transition-colors font-medium text-sm disabled:opacity-50 flex items-center justify-center gap-2",
+                                        "flex-1 px-4 py-2 rounded-2xl transition-all font-medium text-sm disabled:opacity-50 flex items-center justify-center gap-2 hover:brightness-110",
                                         variant === 'danger'
-                                            ? "bg-error-container hover:bg-error/80 text-on-surface/80 hover:text-on-error"
-                                            : "bg-warning-container hover:bg-warning-container/80 text-on-surface/80"
+                                            ? "bg-error text-on-error"
+                                            : "bg-warning text-on-warning"
                                     )}
                                 >
-                                    {isLoading && <ExpressiveLoading size="xsm" variant="circular" className="text-on-primary" />}
+                                    {isLoading && <ExpressiveLoading size="xsm" variant="circular" className="text-current" />}
                                     {confirmText || t('common.confirm')}
                                 </Button>
                             </div>

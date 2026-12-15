@@ -2,18 +2,14 @@
 -keep class org.nanohttpd.** { *; }
 -dontwarn org.nanohttpd.**
 
-# Keep Gson serialization and deserialization
--keep class com.google.gson.** { *; }
+# Keep Gson generic signatures and @Keep-annotated DTOs
+-keepattributes Signature,InnerClasses,EnclosingMethod,RuntimeVisibleAnnotations
+-keep @androidx.annotation.Keep class * { *; }
+-keepclassmembers @androidx.annotation.Keep class * { *; }
+-keep class com.google.gson.reflect.TypeToken { *; }
+-keep class * extends com.google.gson.reflect.TypeToken
 -dontwarn com.google.gson.**
 
-# Keep Companion models and data classes
--keep class com.lucasdeeiroz.robotrunner.model.** { *; }
--keep class com.lucasdeeiroz.robotrunner.checkup.** { *; }
--keep class com.lucasdeeiroz.robotrunner.hardware.** { *; }
--keep class com.lucasdeeiroz.robotrunner.server.** { *; }
--keep class com.lucasdeeiroz.robotrunner.service.** { *; }
--keep class com.lucasdeeiroz.robotrunner.stopwatch.** { *; }
-
-# Keep Android Support and CameraX
+# Keep CameraX & ML Kit
 -keep class androidx.camera.** { *; }
 -dontwarn androidx.camera.**

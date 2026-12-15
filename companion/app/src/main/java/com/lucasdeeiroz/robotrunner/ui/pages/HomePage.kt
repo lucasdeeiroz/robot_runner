@@ -9,6 +9,9 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
@@ -118,7 +121,25 @@ fun HomePage(
 
     val context = LocalContext.current
 
-    val themeState by com.lucasdeeiroz.robotrunner.sync.ThemeSyncManager.themeState.collectAsState()
+    val themeState by com.lucasdeeiroz.robotrunner.sync.ThemeSyncManager.themeState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        com.lucasdeeiroz.robotrunner.stopwatch.ScannerStopwatchEngine.navigateToScannerFlow.collect {
+            currentSection = 2
+            subTabToolbox = 2
+        }
+    }
+
+    BackHandler(
+        enabled = currentSection != 0 || subTabHome != 0 || subTabRun != 0 || subTabToolbox != 0
+    ) {
+        when (currentSection) {
+            0 -> if (subTabHome != 0) subTabHome = 0
+            1 -> if (subTabRun != 0) subTabRun = 0 else currentSection = 0
+            2 -> if (subTabToolbox != 0) subTabToolbox = 0 else currentSection = 0
+            else -> currentSection = 0
+        }
+    }
     
     val primaryColorVal = try {
         themeState.primaryColor?.let { colorStr ->
@@ -141,6 +162,7 @@ fun HomePage(
     ) {
         val colorScheme = MaterialTheme.colorScheme
         Scaffold(
+            contentWindowInsets = WindowInsets.safeDrawing,
             bottomBar = {
                 Column(
                     modifier = Modifier
@@ -331,8 +353,17 @@ fun HomePage(
                                             contentDescription = label,
                                             modifier = Modifier.size(18.dp)
                                         )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(label, fontSize = 13.sp, fontWeight = if (currentSection == index) FontWeight.Bold else FontWeight.Medium)
+                                        AnimatedVisibility(visible = currentSection == index) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(
+                                                    label,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
                                     }
                                 },
                                 selectedContentColor = MaterialTheme.colorScheme.primary,
@@ -460,19 +491,24 @@ fun PillTabBar(
                     .background(if (selectedIndex == index) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent),
                 text = {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = tabItem.icon,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                            contentDescription = tabItem.label,
+                            modifier = Modifier.size(18.dp)
                         )
-                        Text(
-                            text = tabItem.label,
-                            fontSize = 12.sp,
-                            fontWeight = if (selectedIndex == index) FontWeight.Bold else FontWeight.Medium
-                        )
+                        AnimatedVisibility(visible = selectedIndex == index) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = tabItem.label,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
                     }
                 },
                 selectedContentColor = MaterialTheme.colorScheme.primary,

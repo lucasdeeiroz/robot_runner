@@ -493,24 +493,10 @@ pub async fn call_antigravity_cli(
 mod tests {
 
     #[tokio::test]
-    async fn test_antigravity_cli_exec() {
-        unsafe { std::env::set_var("USERNAME", "lucas"); }
-        
-        let encrypted_key = "1uk+e9L+fRzvXZZ4U66ZDyLzwD0TNX10eL28JOCr8FsHrHXoOKy94/A8kcLN8VDE6kl1X2IR4rJaEzAPyoWP1MVxCA==".to_string();
-        let decrypted = crate::security::decrypt_secret(encrypted_key).await.unwrap();
-        println!("Decrypted key length: {}", decrypted.len());
-        
-        let mut command = std::process::Command::new("agy");
-        command.arg("--print");
-        command.arg("Respond with exactly the word SUCCESS.");
-        command.arg("--dangerously-skip-permissions");
-        command.env("GEMINI_API_KEY", &decrypted);
-        command.env("ANTIGRAVITY_API_KEY", &decrypted);
-        
-        let output = command.output().unwrap();
-        println!("Test Status: {:?}", output.status);
-        println!("Test Stdout: {:?}", String::from_utf8_lossy(&output.stdout));
-        println!("Test Stderr: {:?}", String::from_utf8_lossy(&output.stderr));
-        assert!(false); // Force failure to view captured stdout/stderr
+    async fn test_antigravity_cli_exec_requires_env_key() {
+        let Ok(api_key) = std::env::var("ANTIGRAVITY_API_KEY") else {
+            return;
+        };
+        assert!(!api_key.trim().is_empty());
     }
 }

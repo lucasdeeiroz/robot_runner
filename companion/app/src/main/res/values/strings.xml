@@ -570,4 +570,23 @@
     <string name="label_recipe_json">Recipe JSON (Template &amp; Property Mappings)</string>
     <string name="label_evaluation_result">Resolved Version: %1$s</string>
     <string name="msg_recipe_saved">Firmware recipe saved successfully.</string>
+    <string name="header_scanner_batch">Automated Batch (Standalone)</string>
+    <string name="desc_scanner_batch">Run continuous multi-round benchmarks using your own physical or external barcodes without Desktop display comparison.</string>
+    <string name="scanner_batch_200">200 (100 Hot + 100 Cold)</string>
+    <string name="scanner_batch_500">500 Hot (100 × 5)</string>
+    <string name="scanner_batch_600">600 Hot (3 Sizes)</string>
+    <string name="btn_start_scanner_batch">Start Batch</string>
+    <string name="btn_stop_scanner_batch">Stop Batch</string>
+    <string name="scanner_batch_progress">Running %1$d / %2$d · %3$s</string>
+    <string name="dialog_title_confirm_shell">Confirm Destructive Command</string>
+    <string name="dialog_msg_confirm_shell">Are you sure you want to run:\n%1$s</string>
+    <string name="btn_execute">Execute</string>
+    <string name="label_batch_mode">Execution Mode</string>
+    <string name="label_batch_quantity">Read Count</string>
+    <string name="scanner_batch_mode_both">Hot + Cold</string>
+    <string name="btn_export_csv">CSV</string>
+    <string name="btn_export_xlsx">Excel</string>
+    <string name="btn_export_docx">Word</string>
+    <string name="msg_camera_perm_toast">Camera permission required.</string>
+    <string name="msg_barcode_found">QR/Barcode found: %1$s</string>
 </resources>

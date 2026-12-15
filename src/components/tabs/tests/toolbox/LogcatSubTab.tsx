@@ -505,7 +505,7 @@ export function LogcatSubTab({ selectedDevice, isTestRunning = false, allowActio
                         followOutput="auto"
                         atBottomThreshold={50} // If user scrolls up, stop auto-scrolling
                         itemContent={(_, log) => (
-                            <div className="on-primaryspace-pre-wrap hover:bg-surface-variant/30 px-2 py-0.5 break-all transition-colors flex gap-2">
+                            <div className="whitespace-pre-wrap hover:bg-surface-variant/30 px-2 py-0.5 break-all transition-colors flex gap-2">
                                 <div className="select-none text-on-surface-variant/40 text-[10px] min-w-[36px] text-right pt-[1px] font-mono shrink-0">
                                     {log.id}
                                 </div>
@@ -552,8 +552,8 @@ export function LogcatSubTab({ selectedDevice, isTestRunning = false, allowActio
                     />
                 </div>
             </Modal>
-            <div className="flex items-center justify-between w-full mt-2">
-                <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 w-full mt-2">
+                <div className="flex flex-wrap items-center gap-2">
                     {/* Package Selector */}
                     <div className="w-40">
                         <Select

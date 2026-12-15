@@ -13,8 +13,8 @@ android {
         applicationId = "com.lucasdeeiroz.robotrunner"
         minSdk = 24
         targetSdk = 37
-        versionCode = 3000071
-        versionName = "3.0.0-stable1"
+        versionCode = 3000271
+        versionName = "3.0.2-stable1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -39,15 +39,14 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = if (releaseKeystorePath != null) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            if (releaseKeystorePath != null) {
+                signingConfig = signingConfigs.getByName("release")
             }
         }
     }
@@ -76,6 +75,9 @@ dependencies {
     implementation("androidx.concurrent:concurrent-futures-ktx:1.3.0")
     implementation("androidx.core:core-ktx:1.19.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     
     // Compose BOM
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
@@ -91,8 +93,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.compose.material:material-icons-extended")
     
-    // Material 3 (Essencial para as cores dinâmicas e UI Moderna do Android 16)
-    implementation("androidx.compose.material3:material3:1.4.0")
+    // Material 3 Expressive
+    implementation("androidx.compose.material3:material3:1.5.0-rc01")
     implementation("com.google.android.material:material:1.14.0")
     
     // Jetpack Navigation com Compose (Necessário para a Navegação Preditiva / Predictive Back)
@@ -111,4 +113,29 @@ dependencies {
 
     // ML Kit Barcode Scanning
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
+
+    // Debug memory leak detection & unit testing
+    debugImplementation("com.squareup.leakcanary:leakcanary-android:2.14")
+    testImplementation("junit:junit:4.13.2")
+}
+
+val verifyProductionSigning = tasks.register("verifyProductionSigning") {
+    doLast {
+        val ksPath = System.getenv("COMPANION_KEYSTORE_PATH")
+        val ksPass = System.getenv("COMPANION_KEYSTORE_PASSWORD")
+        val alias = System.getenv("COMPANION_KEY_ALIAS")
+        val keyPass = System.getenv("COMPANION_KEY_PASSWORD")
+        if (ksPath.isNullOrBlank() || ksPass.isNullOrBlank() || alias.isNullOrBlank() || keyPass.isNullOrBlank()) {
+            throw GradleException(
+                "Release builds require COMPANION_KEYSTORE_PATH, COMPANION_KEYSTORE_PASSWORD, " +
+                    "COMPANION_KEY_ALIAS, and COMPANION_KEY_PASSWORD."
+            )
+        }
+    }
+}
+
+tasks.configureEach {
+    if (name == "packageRelease" || name == "signReleaseBundle") {
+        dependsOn(verifyProductionSigning)
+    }
 }
