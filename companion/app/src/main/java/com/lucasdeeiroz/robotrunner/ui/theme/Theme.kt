@@ -3,14 +3,19 @@ package com.lucasdeeiroz.robotrunner.ui.theme
 import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.core.graphics.ColorUtils
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
@@ -57,16 +62,20 @@ private val LightColorScheme = lightColorScheme(
     tertiary = LightTertiary
 )
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RobotRunnerTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicPrimaryColor: Color? = null,
     content: @Composable () -> Unit
 ) {
-    val baseColorScheme = if (darkTheme) {
-        DarkColorScheme
-    } else {
-        LightColorScheme
+    val context = LocalContext.current
+    val baseColorScheme = when {
+        dynamicPrimaryColor == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }
+        darkTheme -> DarkColorScheme
+        else -> LightColorScheme
     }
 
     val seedColor = dynamicPrimaryColor ?: baseColorScheme.primary
@@ -95,14 +104,18 @@ fun RobotRunnerTheme(
             }
             if (context is android.app.Activity) {
                 val window = context.window
-                window.statusBarColor = colorScheme.surface.toArgb()
-                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+                val insetsController = WindowCompat.getInsetsController(window, view)
+                insetsController.isAppearanceLightStatusBars = !darkTheme
+                insetsController.isAppearanceLightNavigationBars = !darkTheme
             }
         }
     }
 
-    MaterialTheme(
+    MaterialExpressiveTheme(
         colorScheme = colorScheme,
+        typography = RobotRunnerTypography,
+        shapes = RobotRunnerShapes,
+        motionScheme = MotionScheme.expressive(),
         content = content
     )
 }

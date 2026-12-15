@@ -325,7 +325,7 @@ fun TestsSubTab() {
                             )
                         }
 
-                        Button(
+                        FilledTonalIconButton(
                             onClick = {
                                 currentReport?.let { rep ->
                                     coroutineScope.launch {
@@ -337,22 +337,17 @@ fun TestsSubTab() {
                                 }
                             },
                             enabled = (currentReport != null && !isRunning),
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                            ),
+                            modifier = Modifier.size(44.dp),
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Description,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(id = R.string.btn_export_html_report),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                contentDescription = stringResource(id = R.string.btn_export_html_report),
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }

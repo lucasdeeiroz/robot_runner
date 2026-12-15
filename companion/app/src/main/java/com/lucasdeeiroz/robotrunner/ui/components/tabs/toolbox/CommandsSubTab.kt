@@ -49,8 +49,13 @@ fun CommandsSubTab() {
     var consoleLogs by remember { mutableStateOf(readyMsg) }
     var lastResult by remember { mutableStateOf<ShellResult?>(null) }
     var isRunning by remember { mutableStateOf(false) }
+    var pendingDestructiveCmd by remember { mutableStateOf<String?>(null) }
 
-    fun execute(cmd: String) {
+    val destructivePatterns = remember {
+        listOf("reboot", "pm clear", "rm ", "rm\t", "kill ", "killall", "am force-stop", "format ", "dd ")
+    }
+
+    fun runNow(cmd: String) {
         if (cmd.isBlank() || isRunning) return
         isRunning = true
         consoleLogs += "\n$ $cmd\n"
@@ -66,6 +71,42 @@ fun CommandsSubTab() {
             consoleLogs += "[Exit code: ${res.exitCode} | ${res.executionTimeMs}ms]\n"
             isRunning = false
         }
+    }
+
+    fun execute(cmd: String) {
+        if (cmd.isBlank() || isRunning) return
+        val normalized = cmd.trim().lowercase()
+        if (destructivePatterns.any { normalized.startsWith(it) || normalized.contains(" $it") }) {
+            pendingDestructiveCmd = cmd
+        } else {
+            runNow(cmd)
+        }
+    }
+
+    pendingDestructiveCmd?.let { cmdToConfirm ->
+        AlertDialog(
+            onDismissRequest = { pendingDestructiveCmd = null },
+            title = { Text(text = stringResource(id = R.string.dialog_title_confirm_shell)) },
+            text = { Text(text = stringResource(id = R.string.dialog_msg_confirm_shell, cmdToConfirm)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDestructiveCmd = null
+                        runNow(cmdToConfirm)
+                    }
+                ) {
+                    Text(
+                        text = stringResource(id = R.string.btn_execute),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDestructiveCmd = null }) {
+                    Text(text = stringResource(id = android.R.string.cancel))
+                }
+            }
+        )
     }
 
     val categories = listOf(

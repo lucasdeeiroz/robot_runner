@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import Barcode from 'react-barcode';
 import { QRCodeSVG } from 'qrcode.react';
@@ -8,11 +8,13 @@ import { feedback } from "@/lib/feedback";
 import { useLogcatStopwatch } from "@/hooks/useLogcatStopwatch";
 import { useScannerStopwatch } from "@/hooks/useScannerStopwatch";
 import { Button } from "@/components/atoms/Button";
+import { SplitButton } from "@/components/atoms/SplitButton";
 import { Select } from "@/components/atoms/Select";
 import { TagInput } from "@/components/atoms/TagInput";
 import { Section } from "@/components/organisms/Section";
 import { useSettings } from "@/lib/settings";
 import { Input } from "@/components/atoms/Input";
+import { exportScannerExcel, exportScannerWord } from "@/lib/scannerReportExport";
 
 class BarcodeErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean }> {
     constructor(props: any) {
@@ -46,6 +48,83 @@ function formatDelta(deltaMs: number, unit: 'ms' | 's' | 'min' | 'h'): string {
     }
 }
 
+type ScannerBatchPreset = "hot100_cold100" | "hot500" | "hot600_sizes";
+
+interface ScannerBatchStep {
+    mode: "HOT" | "COLD";
+    symbology: "EAN13" | "EAN8" | "ITF14" | "CODE128" | "QR";
+    payload: string;
+    scale: number;
+    distanceLabel?: string;
+}
+
+function generateScannerPayload(sym: ScannerBatchStep["symbology"], idx: number): string {
+    switch (sym) {
+        case "EAN13": {
+            const base = `7891000${String(idx).padStart(5, "0")}`;
+            const total = base.split("").reduce((sum, d, i) => sum + Number(d) * (i % 2 === 0 ? 1 : 3), 0);
+            return base + String((10 - (total % 10)) % 10);
+        }
+        case "EAN8": {
+            const base = `1234${String(idx).padStart(3, "0")}`;
+            const total = base.split("").reduce((sum, d, i) => sum + Number(d) * (i % 2 === 0 ? 3 : 1), 0);
+            return base + String((10 - (total % 10)) % 10);
+        }
+        case "ITF14": {
+            const base = `17891000${String(idx).padStart(5, "0")}`;
+            const total = base.split("").reduce((sum, d, i) => sum + Number(d) * (i % 2 === 0 ? 3 : 1), 0);
+            return base + String((10 - (total % 10)) % 10);
+        }
+        case "CODE128":
+            return `RRC128${String(idx).padStart(3, "0")}`;
+        case "QR":
+            return `RRQR${String(idx).padStart(3, "0")}`;
+    }
+}
+
+function buildScannerBatchSchedule(preset: ScannerBatchPreset): ScannerBatchStep[] {
+    const symbologies: ScannerBatchStep["symbology"][] = ["EAN13", "EAN8", "ITF14", "CODE128", "QR"];
+    const steps: ScannerBatchStep[] = [];
+
+    if (preset === "hot100_cold100") {
+        for (const mode of ["HOT", "COLD"] as const) {
+            const startIdx = mode === "HOT" ? 1 : 101;
+            for (const sym of symbologies) {
+                for (let i = 0; i < 20; i++) {
+                    steps.push({ mode, symbology: sym, payload: generateScannerPayload(sym, startIdx + i), scale: 1.5 });
+                }
+            }
+        }
+    } else if (preset === "hot500") {
+        for (const sym of symbologies) {
+            for (let i = 1; i <= 100; i++) {
+                steps.push({ mode: "HOT", symbology: sym, payload: generateScannerPayload(sym, i), scale: 1.5 });
+            }
+        }
+    } else {
+        const sizes = [
+            { distanceLabel: "40cm", scale: 1.25 },
+            { distanceLabel: "25cm", scale: 2.0 },
+            { distanceLabel: "10cm", scale: 3.0 },
+        ];
+        for (const sym of symbologies) {
+            let idx = 1;
+            for (const sz of sizes) {
+                for (let i = 0; i < 40; i++) {
+                    steps.push({
+                        mode: "HOT",
+                        symbology: sym,
+                        payload: generateScannerPayload(sym, idx++),
+                        scale: sz.scale,
+                        distanceLabel: sz.distanceLabel,
+                    });
+                }
+            }
+        }
+    }
+    return steps;
+}
+
 interface StopwatchSubTabProps {
     selectedDevice: string;
     isTestRunning?: boolean;
@@ -68,6 +147,9 @@ export function StopwatchSubTab({ selectedDevice, isTestRunning = false, allowAc
     const [barcodeScale, setBarcodeScale] = useState<number>(1.0);
     const [leftPaneWidth, setLeftPaneWidth] = useState<number>(50);
     const [isDragging, setIsDragging] = useState<boolean>(false);
+    const [isBatchRunning, setIsBatchRunning] = useState<boolean>(false);
+    const [batchProgress, setBatchProgress] = useState<{ current: number; total: number; label: string } | null>(null);
+    const batchCancelledRef = useRef<boolean>(false);
     
     const containerRef = useRef<HTMLDivElement>(null);
 
@@ -122,12 +204,85 @@ export function StopwatchSubTab({ selectedDevice, isTestRunning = false, allowAc
         scannerLaps,
         pendingLap,
         isCompanionActive: isScannerCompanionActive,
-        clearScannerLaps
-    } = useScannerStopwatch(selectedDevice);
+        isStandaloneBatch,
+        clearScannerLaps,
+        triggerScannerAction,
+        fetchScannerLaps
+    } = useScannerStopwatch(selectedDevice, isBatchRunning ? 250 : 1000);
+
+    const showMatchColumn = compareBarcode && !isStandaloneBatch;
+
+    const handleStopBatch = useCallback(async () => {
+        batchCancelledRef.current = true;
+        setIsBatchRunning(false);
+        setBatchProgress(null);
+        await triggerScannerAction("stopSession");
+    }, [triggerScannerAction]);
+
+    const handleStartBatch = useCallback(
+        async (preset: ScannerBatchPreset) => {
+            if (!isScannerCompanionActive || isBatchRunning) return;
+            const schedule = buildScannerBatchSchedule(preset);
+            batchCancelledRef.current = false;
+            setIsBatchRunning(true);
+            setCompareBarcode(true);
+            await clearScannerLaps();
+            await triggerScannerAction("openScanner");
+            await new Promise((r) => setTimeout(r, 250));
+
+            for (let i = 0; i < schedule.length; i++) {
+                if (batchCancelledRef.current) break;
+                const step = schedule[i];
+                setSymbology(step.symbology);
+                setPayload(step.payload);
+                setBarcodeScale(step.scale);
+                setBatchProgress({
+                    current: i + 1,
+                    total: schedule.length,
+                    label: `${step.mode} · ${step.symbology}${step.distanceLabel ? ` · ${step.distanceLabel}` : ""}`,
+                });
+
+                // Allow React to render the updated barcode before triggering Companion
+                await new Promise((r) => setTimeout(r, 140));
+                if (batchCancelledRef.current) break;
+
+                const beforeResp = await fetchScannerLaps();
+                const prevCount = beforeResp?.totalLapsCount ?? 0;
+
+                await triggerScannerAction("startRound", { mode: step.mode, autoSave: true });
+
+                const deadline = Date.now() + 8000;
+                while (!batchCancelledRef.current && Date.now() < deadline) {
+                    await new Promise((r) => setTimeout(r, 140));
+                    const resp = await fetchScannerLaps();
+                    if ((resp?.totalLapsCount ?? 0) > prevCount) {
+                        break;
+                    }
+                }
+
+                await new Promise((r) => setTimeout(r, step.mode === "COLD" ? 850 : 160));
+            }
+
+            setIsBatchRunning(false);
+            setBatchProgress(null);
+            if (!batchCancelledRef.current) {
+                feedback.toast.success(t("performance.stopwatch.batch_complete", "Automated scanner batch completed!"));
+            }
+        },
+        [isScannerCompanionActive, isBatchRunning, clearScannerLaps, fetchScannerLaps, triggerScannerAction, t]
+    );
+
+    useEffect(() => {
+        return () => {
+            batchCancelledRef.current = true;
+        };
+    }, []);
 
     const isActionDisabled = isTestRunning && !allowActionsDuringTest;
 
     const totalTimeMs = laps.reduce((sum, lap) => sum + lap.deltaMs, 0);
+    const visibleScannerLaps = useMemo(() => scannerLaps.slice(-100), [scannerLaps]);
+    const scannerLapStartIndex = Math.max(0, scannerLaps.length - visibleScannerLaps.length);
 
     const handleExportCsv = () => {
         if (savedRounds.length === 0) return;
@@ -175,7 +330,7 @@ export function StopwatchSubTab({ selectedDevice, isTestRunning = false, allowAc
 
         let csvContent = "#,Content,Init(ms),Search(ms),Decode(ms),Total(ms),Match\n";
         scannerLaps.forEach((lap, i) => {
-            const isValid = compareBarcode ? (lap.barcodeValue === payload ? "Yes" : "No") : "N/A";
+            const isValid = showMatchColumn ? (lap.barcodeValue === payload ? "Yes" : "No") : "N/A";
             csvContent += `${i + 1},"${lap.barcodeValue}",${lap.cameraInitMs},${lap.searchMs},${lap.decodeMs},${lap.totalLatencyMs},${isValid}\n`;
         });
 
@@ -201,7 +356,7 @@ export function StopwatchSubTab({ selectedDevice, isTestRunning = false, allowAc
                 contentClassName="flex-1 min-h-0 flex flex-col"
                 warning={isActionDisabled ? t('common.actions_disabled_during_test') : undefined}
                 actions={
-                    <div className="flex gap-2 items-center">
+                    <div className="flex flex-wrap gap-2 items-center justify-end">
                         {hardwareFrameDelta && (
                             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20 mr-2" title={t('performance.stopwatch.tti_tooltip', 'Millisecond-accurate UI redraw latency from Companion Hardware')}>
                                 <Zap size={13} className="text-primary" />
@@ -233,18 +388,54 @@ export function StopwatchSubTab({ selectedDevice, isTestRunning = false, allowAc
                                 {t('performance.stopwatch.scanner_mode', 'Scanner Validation')}
                             </Button>
                         </div>
-                        <Button
-                            onClick={handleToggleStopwatch}
-                            variant={isStopwatchRunning ? "danger" : "primary"}
-                            size="sm"
-                            disabled={isActionDisabled}
-                            leftIcon={isStopwatchRunning ? <Square size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
-                        >
-                            {isStopwatchRunning
-                                ? t('performance.stopwatch.stop', 'Stop Recording')
-                                : t('performance.stopwatch.start', 'Start Stopwatch')
-                            }
-                        </Button>
+                        {mode === 'scanner' ? (
+                            <SplitButton
+                                label={
+                                    isBatchRunning
+                                        ? t('performance.stopwatch.stop_batch', 'Stop Batch')
+                                        : isStopwatchRunning
+                                        ? t('performance.stopwatch.stop', 'Stop Recording')
+                                        : t('performance.stopwatch.start', 'Start Stopwatch')
+                                }
+                                onClick={isBatchRunning ? handleStopBatch : handleToggleStopwatch}
+                                variant={isBatchRunning || isStopwatchRunning ? "danger" : "primary"}
+                                size="sm"
+                                disabled={isActionDisabled}
+                                dropdownDisabled={!isScannerCompanionActive || isBatchRunning}
+                                dropdownTooltip={!isScannerCompanionActive ? t('performance.stopwatch.companion_required', 'Companion must be active to run automated tests') : undefined}
+                                leftIcon={isBatchRunning || isStopwatchRunning ? <Square size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
+                                options={[
+                                    {
+                                        label: t('performance.stopwatch.batch_200', '200 Tests (100 Hot + 100 Cold)'),
+                                        description: t('performance.stopwatch.batch_200_desc', '20 per symbology in Hot Start and Cold Start'),
+                                        onClick: () => handleStartBatch('hot100_cold100'),
+                                    },
+                                    {
+                                        label: t('performance.stopwatch.batch_500', '500 Tests (100 × 5 Symbologies)'),
+                                        description: t('performance.stopwatch.batch_500_desc', '100 Hot Start reads per symbology'),
+                                        onClick: () => handleStartBatch('hot500'),
+                                    },
+                                    {
+                                        label: t('performance.stopwatch.batch_600', '600 Tests (40 × 5 × 3 Distances)'),
+                                        description: t('performance.stopwatch.batch_600_desc', '40 Hot Start reads at 40cm, 25cm, and 10cm'),
+                                        onClick: () => handleStartBatch('hot600_sizes'),
+                                    },
+                                ]}
+                            />
+                        ) : (
+                            <Button
+                                onClick={handleToggleStopwatch}
+                                variant={isStopwatchRunning ? "danger" : "primary"}
+                                size="sm"
+                                disabled={isActionDisabled}
+                                leftIcon={isStopwatchRunning ? <Square size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
+                            >
+                                {isStopwatchRunning
+                                    ? t('performance.stopwatch.stop', 'Stop Recording')
+                                    : t('performance.stopwatch.start', 'Start Stopwatch')
+                                }
+                            </Button>
+                        )}
                         {onPairWithConsole && (
                             <Button
                                 onClick={onPairWithConsole}
@@ -532,16 +723,60 @@ export function StopwatchSubTab({ selectedDevice, isTestRunning = false, allowAc
                                         </div>
                                     ) : (
                                         <div className="flex-1 min-h-0 flex flex-col">
+                                            {batchProgress && (
+                                                <div className="mb-2 px-3 py-2 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-between text-xs shrink-0">
+                                                    <span className="font-semibold text-primary">
+                                                        {t('performance.stopwatch.batch_running', 'Running {{current}} / {{total}}', { current: batchProgress.current, total: batchProgress.total })}
+                                                    </span>
+                                                    <span className="font-mono text-on-surface-variant">{batchProgress.label}</span>
+                                                </div>
+                                            )}
+                                            {isStandaloneBatch && !batchProgress && (
+                                                <div className="mb-2 px-3 py-2 rounded-lg bg-secondary/10 border border-secondary/20 text-xs text-secondary shrink-0">
+                                                    {t('performance.stopwatch.standalone_active', 'Companion standalone batch active — display match comparison disabled.')}
+                                                </div>
+                                            )}
                                             {scannerLaps.length > 0 && (
-                                                <div className="flex items-center justify-end gap-2 mb-2 shrink-0 pr-2 pt-2">
-                                                    <Button onClick={handleExportScannerCsv} variant="ghost" size="sm" className="h-6 text-xs text-primary/80 hover:bg-primary/10">
-                                                        <Download size={12} className="mr-1" />
-                                                        {t('common.export', 'Export')}
-                                                    </Button>
-                                                    <Button onClick={clearScannerLaps} variant="ghost" size="sm" className="h-6 text-xs text-error/80 hover:bg-error/10">
-                                                        <Trash2 size={12} className="mr-1" />
-                                                        {t('common.clear_all', 'Clear All')}
-                                                    </Button>
+                                                <div className="flex items-center justify-between gap-2 mb-2 shrink-0 px-2 pt-2">
+                                                    <span className="text-[11px] text-on-surface-variant/70">
+                                                        {scannerLaps.length > 100
+                                                            ? t('performance.stopwatch.showing_latest', 'Showing latest {{shown}} of {{total}}', { shown: visibleScannerLaps.length, total: scannerLaps.length })
+                                                            : t('performance.stopwatch.total_laps', 'Total: {{total}}', { total: scannerLaps.length })}
+                                                    </span>
+                                                    <div className="flex items-center gap-2">
+                                                        <SplitButton
+                                                            label={t('common.export', 'Export')}
+                                                            onClick={handleExportScannerCsv}
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            className="h-6 text-xs text-primary/80 hover:bg-primary/10"
+                                                            leftIcon={<Download size={12} />}
+                                                            options={[
+                                                                {
+                                                                    label: t('performance.stopwatch.export_csv', 'Export CSV'),
+                                                                    onClick: handleExportScannerCsv,
+                                                                },
+                                                                {
+                                                                    label: t('performance.stopwatch.export_excel', 'Export Excel (.xlsx)'),
+                                                                    onClick: () => {
+                                                                        exportScannerExcel(scannerLaps, selectedDevice);
+                                                                        feedback.toast.success(t('common.export_success', 'Exported successfully!'));
+                                                                    },
+                                                                },
+                                                                {
+                                                                    label: t('performance.stopwatch.export_word', 'Export Word (.docx)'),
+                                                                    onClick: async () => {
+                                                                        await exportScannerWord(scannerLaps, selectedDevice);
+                                                                        feedback.toast.success(t('common.export_success', 'Exported successfully!'));
+                                                                    },
+                                                                },
+                                                            ]}
+                                                        />
+                                                        <Button onClick={clearScannerLaps} variant="ghost" size="sm" className="h-6 text-xs text-error/80 hover:bg-error/10">
+                                                            <Trash2 size={12} className="mr-1" />
+                                                            {t('common.clear_all', 'Clear All')}
+                                                        </Button>
+                                                    </div>
                                                 </div>
                                             )}
                                             <div className="flex-1 min-h-0 overflow-y-auto border border-outline-variant/30 rounded-xl custom-scrollbar bg-surface-variant/5">
@@ -551,15 +786,16 @@ export function StopwatchSubTab({ selectedDevice, isTestRunning = false, allowAc
                                                         <th className="px-4 py-3 font-medium opacity-70 w-12 text-center">#</th>
                                                         <th className="px-4 py-3 font-medium opacity-70">{t('performance.stopwatch.scanner_content', 'Content')}</th>
                                                         <th className="px-4 py-3 font-medium opacity-70" title="Init + Search + Decode">{t('performance.stopwatch.scanner_latency', 'Latency (3-step)')}</th>
-                                                        {compareBarcode && <th className="px-4 py-3 font-medium opacity-70 w-16 text-center">{t('performance.stopwatch.scanner_match', 'Match')}</th>}
+                                                        {showMatchColumn && <th className="px-4 py-3 font-medium opacity-70 w-16 text-center">{t('performance.stopwatch.scanner_match', 'Match')}</th>}
                                                     </tr>
                                                 </thead>
                                                 <tbody className="divide-y divide-outline-variant/20">
-                                                    {scannerLaps.map((lap, i) => {
-                                                        const isValid = compareBarcode ? lap.barcodeValue === payload : null;
+                                                    {visibleScannerLaps.map((lap, i) => {
+                                                        const lapNumber = scannerLapStartIndex + i + 1;
+                                                        const isValid = showMatchColumn ? lap.barcodeValue === payload : null;
                                                         return (
-                                                            <tr key={i} className="hover:bg-surface-variant/20 group transition-colors">
-                                                                <td className="px-4 py-3 opacity-50 text-center">{i + 1}</td>
+                                                            <tr key={lapNumber} className="hover:bg-surface-variant/20 group transition-colors">
+                                                                <td className="px-4 py-3 opacity-50 text-center">{lapNumber}</td>
                                                                 <td className="px-4 py-3 font-mono">{lap.barcodeValue}</td>
                                                                 <td className="px-4 py-3">
                                                                     <div className="flex flex-col gap-0.5">
@@ -569,7 +805,7 @@ export function StopwatchSubTab({ selectedDevice, isTestRunning = false, allowAc
                                                                         <span className="text-[10px] opacity-60">Decode: {lap.decodeMs}ms</span>
                                                                     </div>
                                                                 </td>
-                                                                {compareBarcode && (
+                                                                {showMatchColumn && (
                                                                     <td className="px-4 py-3 text-center">
                                                                         {isValid ? <CheckCircle2 size={16} className="text-success mx-auto" /> : <XCircle size={16} className="text-error mx-auto" />}
                                                                     </td>
@@ -582,7 +818,7 @@ export function StopwatchSubTab({ selectedDevice, isTestRunning = false, allowAc
                                                             <td className="px-4 py-3 opacity-50 text-center">-</td>
                                                             <td className="px-4 py-3 opacity-60 italic">Processing...</td>
                                                             <td className="px-4 py-3 opacity-60 italic">-</td>
-                                                            {compareBarcode && <td className="px-4 py-3">-</td>}
+                                                            {showMatchColumn && <td className="px-4 py-3">-</td>}
                                                         </tr>
                                                     )}
                                                 </tbody>

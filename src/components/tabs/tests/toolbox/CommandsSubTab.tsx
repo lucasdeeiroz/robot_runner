@@ -309,7 +309,7 @@ export function CommandsSubTab({ selectedDevice, isTestRunning = false, allowAct
             {/* Console Output */}
             <div
                 ref={historyRef}
-                className="relative flex-1 min-h-0 bg-surface text-on-surface/50 font-mono text-xs rounded-2xl border border-outline-variant/30 p-4 overflow-y-auto on-primaryspace-pre-wrap custom-scrollbar"
+                className="relative flex-1 min-h-0 bg-surface text-on-surface/80 font-mono text-xs rounded-2xl border border-outline-variant/30 p-4 overflow-y-auto whitespace-pre-wrap custom-scrollbar"
             >
                 {history.length === 0 && (
                     <div className="absolute inset-0 flex flex-col items-center justify-center text-on-surface-variant/80 font-sans text-sm">
@@ -318,7 +318,7 @@ export function CommandsSubTab({ selectedDevice, isTestRunning = false, allowAct
                     </div>
                 )}
                 {history.map((line, i) => (
-                    <div key={i} className="text-on-surface/80 on-primaryspace-pre-wrap break-all">
+                    <div key={i} className="text-on-surface/80 whitespace-pre-wrap break-all">
                         {line.startsWith('>') ? <span className="text-primary dark:text-primary/80 font-bold">{line}</span> : line}
                     </div>
                 ))}
@@ -448,7 +448,7 @@ export function CommandsSubTab({ selectedDevice, isTestRunning = false, allowAct
                             value={saveLabel}
                             onChange={(e) => setSaveLabel(e.target.value)}
                             placeholder={t('commands.modal.placeholder')}
-                            className="bg-on-primary border-outline-variant/30 focus:ring-2 focus:ring-primary"
+                            className="bg-surface border-outline-variant/30 focus:ring-2 focus:ring-primary"
                             autoFocus
                         />
                     </div>

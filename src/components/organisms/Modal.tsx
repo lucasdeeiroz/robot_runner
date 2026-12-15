@@ -54,6 +54,9 @@ export function Modal({ isOpen, onClose, title, children, className, zIndex }: M
 
                     <motion.div
                         ref={overlayRef}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label={title}
                         initial={{ opacity: 0, scale: 0.95, y: 10 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.95, y: 10 }}
@@ -69,6 +72,7 @@ export function Modal({ isOpen, onClose, title, children, className, zIndex }: M
                             <Button
                                 variant="ghost" size="icon"
                                 onClick={onClose}
+                                aria-label="Close"
                                 className="w-8 h-8 text-on-surface/80 hover:text-on-surface-variant/80 rounded-full"
                             >
                                 <X size={20} />

@@ -48,7 +48,7 @@ fun CompanionCard(
 fun CompanionSectionHeader(
     title: String,
     modifier: Modifier = Modifier,
-    accentColor: Color = Color(0xFF38BDF8),
+    accentColor: Color = MaterialTheme.colorScheme.primary,
     fontSize: TextUnit = 15.sp,
     trailingContent: (@Composable () -> Unit)? = null
 ) {
@@ -81,7 +81,7 @@ fun CompanionSectionHeader(
 @Composable
 fun CompanionStatusBadge(
     text: String,
-    badgeColor: Color = Color(0xFF10B981)
+    badgeColor: Color = MaterialTheme.colorScheme.tertiary
 ) {
     Surface(
         color = badgeColor.copy(alpha = 0.2f),

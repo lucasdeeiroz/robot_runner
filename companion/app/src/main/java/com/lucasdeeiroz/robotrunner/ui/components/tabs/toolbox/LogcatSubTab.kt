@@ -8,7 +8,7 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,7 +62,10 @@ fun LogcatSubTab() {
     LaunchedEffect(Unit) {
         while (true) {
             isHudRunning = com.lucasdeeiroz.robotrunner.overlay.LogcatOverlayService.isRunning
-            logs = LogcatStreamer.getFilteredLogs(selectedLevel, searchQuery)
+            val filtered = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                LogcatStreamer.getFilteredLogs(selectedLevel, searchQuery)
+            }
+            logs = filtered
             isStreaming = LogcatStreamer.isStreaming
             delay(500)
         }
@@ -77,7 +80,7 @@ fun LogcatSubTab() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(bottom = 75.dp),
+            .imePadding(),
     ) {
         // Overlay HUD Toggle Header Card
         Card(
@@ -258,6 +261,7 @@ fun LogcatSubTab() {
                     Text(text = stringResource(id = R.string.msg_listening_logcat), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
+                val visibleLogs = remember(logs) { logs.takeLast(300).reversed() }
                 LazyColumn(
                     contentPadding = PaddingValues(bottom = 100.dp),
                     modifier = Modifier
@@ -266,7 +270,10 @@ fun LogcatSubTab() {
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     reverseLayout = true
                 ) {
-                    items(logs.takeLast(300).reversed()) { msg ->
+                    itemsIndexed(
+                        items = visibleLogs,
+                        key = { idx, msg -> "${idx}_${msg.timestamp}_${msg.pid}_${msg.tag}_${msg.message.hashCode()}" }
+                    ) { _, msg ->
                         LogcatItemRow(msg = msg)
                     }
                 }
