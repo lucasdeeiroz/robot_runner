@@ -1,6 +1,6 @@
 [package]
 name = "robot_runner"
-version = "3.0.2-stable1"
+version = "3.0.2-stable2"
 description = "The Professional Command Center for Android Automation"
 authors = ["Lucas de Eiroz Rodrigues"]
 edition = "2024"
@@ -34,7 +34,6 @@ tauri-plugin-notification = "2.3.3"
 tauri-plugin-http = "2.5.8"
 roxmltree = "0.21"
 rand = "0.10"
-nosleep = "0.2"
 rayon = "1.10"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 once_cell = "1.20"
@@ -51,6 +50,9 @@ sha2 = "0.11"
 ignore = "0.4.26"
 tracing = "0.1.44"
 which = "8.0.5"
+
+[target.'cfg(not(target_os = "windows"))'.dependencies]
+nosleep = "0.2"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
