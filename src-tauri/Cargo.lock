@@ -4109,7 +4109,7 @@ dependencies = [
 
 [[package]]
 name = "robot_runner"
-version = "3.0.2-stable1"
+version = "3.0.2-stable2"
 dependencies = [
  "aes-gcm",
  "base64 0.23.1",

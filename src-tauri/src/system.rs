@@ -1,5 +1,6 @@
 use crate::cmd_utils::{new_tokio_command, get_adb_program};
 use crate::errors::{AppError, AppResult};
+#[cfg(not(target_os = "windows"))]
 use nosleep::{NoSleep, NoSleepType};
 use regex::Regex;
 use std::sync::Mutex;
@@ -191,24 +192,68 @@ async fn get_appium_driver_version(driver: &str) -> String {
     "Not Found".to_string()
 }
 
+#[cfg(not(target_os = "windows"))]
 pub struct WakelockState(pub Mutex<Option<NoSleep>>);
+
+#[cfg(target_os = "windows")]
+pub struct WakelockState(pub Mutex<Option<()>>);
+
+#[cfg(target_os = "windows")]
+mod win_wakelock {
+    unsafe extern "system" {
+        pub fn SetThreadExecutionState(esFlags: u32) -> u32;
+    }
+    pub const ES_CONTINUOUS: u32 = 0x80000000;
+    pub const ES_SYSTEM_REQUIRED: u32 = 0x00000001;
+    pub const ES_DISPLAY_REQUIRED: u32 = 0x00000002;
+}
 
 #[command]
 pub fn toggle_wakelock(state: State<'_, WakelockState>, enabled: bool) -> Result<bool, String> {
     let mut nosleep_lock = state.0.lock().map_err(|e| e.to_string())?;
-    
-    if enabled {
-        if nosleep_lock.is_none() {
-            let mut ns = NoSleep::new().map_err(|e| e.to_string())?;
-            ns.start(NoSleepType::PreventUserIdleDisplaySleep).map_err(|e| e.to_string())?;
-            *nosleep_lock = Some(ns);
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        if enabled {
+            if nosleep_lock.is_none() {
+                let mut ns = NoSleep::new().map_err(|e| e.to_string())?;
+                ns.start(NoSleepType::PreventUserIdleDisplaySleep).map_err(|e| e.to_string())?;
+                *nosleep_lock = Some(ns);
+            }
+            Ok(true)
+        } else {
+            if let Some(ns) = nosleep_lock.take() {
+                let _ = ns.stop();
+            }
+            Ok(false)
         }
-        Ok(true)
-    } else {
-        if let Some(ns) = nosleep_lock.take() {
-            let _ = ns.stop();
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        if enabled {
+            if nosleep_lock.is_none() {
+                let prev = unsafe {
+                    win_wakelock::SetThreadExecutionState(
+                        win_wakelock::ES_CONTINUOUS
+                            | win_wakelock::ES_SYSTEM_REQUIRED
+                            | win_wakelock::ES_DISPLAY_REQUIRED,
+                    )
+                };
+                if prev == 0 {
+                    return Err("Failed to enable Windows wakelock".to_string());
+                }
+                *nosleep_lock = Some(());
+            }
+            Ok(true)
+        } else {
+            if nosleep_lock.take().is_some() {
+                unsafe {
+                    win_wakelock::SetThreadExecutionState(win_wakelock::ES_CONTINUOUS);
+                }
+            }
+            Ok(false)
         }
-        Ok(false)
     }
 }
 
