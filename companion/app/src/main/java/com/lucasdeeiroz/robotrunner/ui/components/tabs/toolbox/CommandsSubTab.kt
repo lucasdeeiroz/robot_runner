@@ -329,7 +329,7 @@ fun CommandsSubTab() {
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-            color = Color(0xFF060911),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
             shape = RoundedCornerShape(8.dp),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         ) {
@@ -344,7 +344,7 @@ fun CommandsSubTab() {
                         text = consoleLogs,
                         fontSize = 11.5.sp,
                         fontFamily = FontFamily.Monospace,
-                        color = Color(0xFF34D399),
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.fillMaxSize()
                     )
                 }

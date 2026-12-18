@@ -447,6 +447,9 @@ object ScannerStopwatchEngine {
                         break
                     }
                 }
+                .addOnFailureListener { e ->
+                    android.util.Log.e("ScannerStopwatch", "MLKit barcode scan failed", e)
+                }
                 .addOnCompleteListener {
                     imageProxy.close()
                 }
@@ -470,6 +473,9 @@ object ScannerStopwatchEngine {
                             break
                         }
                     }
+                }
+                .addOnFailureListener { e ->
+                    android.util.Log.w("ScannerStopwatch", "MLKit staging scan failed", e)
                 }
                 .addOnCompleteListener {
                     imageProxy.close()

@@ -88,29 +88,27 @@ export function AboutPage({ onNavigate: _onNavigate }: AboutPageProps) {
                         <p className="mt-6 text-on-surface-variant/80 max-w-lg mx-auto leading-relaxed">
                             {t('about.long_description')}
                         </p>
-                        <div className="mt-6 inline-flex items-center gap-2 pl-3 pr-1.5 py-1 rounded-2xl bg-primary/10 border border-primary/20 text-primary dark:text-primary/80 text-sm font-medium">
-
-                            <div className="flex items-center gap-2 bg-surface-variant/20 px-3 py-1.5 rounded-2xl border border-outline-variant/30 w-max mr-2">
-                                <span className="text-xs text-on-surface-variant font-medium whitespace-nowrap">{t('about.update_channel')}:</span>
-                                <div className="w-28">
-                                    <Select
-                                        value={settings.updateChannel || 'stable'}
-                                        onChange={(e) => {
-                                            const value = e.target.value;
-                                            if (value === 'stable' || value === 'beta' || value === 'alpha') {
-                                                updateSetting('updateChannel', value as UpdateChannel);
-                                            }
-                                        }}
-                                        containerClassName="!space-y-0"
-                                        className="!py-1 !px-2 !min-h-0 bg-transparent border-none shadow-none focus:ring-0 text-xs font-medium"
-                                        options={[
-                                            { value: 'stable', label: t('about.channel_stable') },
-                                            { value: 'beta', label: t('about.channel_beta') },
-                                            { value: 'alpha', label: t('about.channel_alpha') }
-                                        ]}
-                                    />
-                                </div>
+                        <div className="mt-6 inline-flex items-center gap-2 pl-3 pr-2 py-1.5 rounded-2xl bg-primary/10 border border-primary/20 text-primary dark:text-primary/80 text-sm font-medium">
+                            <span className="text-xs text-on-surface-variant font-medium whitespace-nowrap">{t('about.update_channel')}:</span>
+                            <div className="w-28">
+                                <Select
+                                    value={settings.updateChannel || 'stable'}
+                                    onChange={(e) => {
+                                        const value = e.target.value;
+                                        if (value === 'stable' || value === 'beta' || value === 'alpha') {
+                                            updateSetting('updateChannel', value as UpdateChannel);
+                                        }
+                                    }}
+                                    containerClassName="!space-y-0"
+                                    className="!py-1 !px-2 !min-h-0 bg-transparent border-none shadow-none focus:ring-0 text-xs font-medium"
+                                    options={[
+                                        { value: 'stable', label: t('about.channel_stable') },
+                                        { value: 'beta', label: t('about.channel_beta') },
+                                        { value: 'alpha', label: t('about.channel_alpha') }
+                                    ]}
+                                />
                             </div>
+                            <div className="w-px h-3 bg-primary/20 mx-0.5" />
                             <span>v{appVersion}</span>
                             <div className="w-px h-3 bg-primary/20 mx-0.5" />
                             <Button

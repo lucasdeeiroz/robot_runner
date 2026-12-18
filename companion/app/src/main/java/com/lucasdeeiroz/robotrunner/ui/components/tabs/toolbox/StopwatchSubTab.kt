@@ -852,8 +852,8 @@ fun ScannerStopwatchContent() {
                             )
                             Text(
                                 text = stringResource(id = R.string.scanner_mode_hot_sub),
-                                fontSize = 9.sp,
-                                color = if (startMode == ScannerStartMode.HOT) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                fontSize = 11.sp,
+                                color = if (startMode == ScannerStartMode.HOT) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -876,8 +876,8 @@ fun ScannerStopwatchContent() {
                             )
                             Text(
                                 text = stringResource(id = R.string.scanner_mode_cold_sub),
-                                fontSize = 9.sp,
-                                color = if (startMode == ScannerStartMode.COLD) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                fontSize = 11.sp,
+                                color = if (startMode == ScannerStartMode.COLD) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }

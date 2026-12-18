@@ -403,7 +403,7 @@ export function HardwareSubTab({ selectedDevice, isTestRunning, allowActionsDuri
                                     disabled={disabled}
                                     className="flex-1"
                                 />
-                                <Button variant="primary" onClick={sendText} disabled={disabled || !textInput} leftIcon={<Send size={16} />}>
+                                <Button variant="primary" className="whitespace-nowrap shrink-0" onClick={sendText} disabled={disabled || !textInput} leftIcon={<Send size={16} />}>
                                     {t('toolbox.hardware.input.send_text', 'Send Text')}
                                 </Button>
                             </div>

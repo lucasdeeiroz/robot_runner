@@ -27,8 +27,8 @@ export const Heading = ({
     const variants = {
         default: 'text-on-surface-variant/80',
         primary: 'text-primary dark:text-primary/80',
-        muted: 'text-on-surface-variant/80/70',
-        gradient: 'bg-gradient-to-r from-primary to-indigo-600 bg-clip-text text-transparent',
+        muted: 'text-on-surface-variant/75',
+        gradient: 'text-primary',
     };
 
     return (
@@ -75,7 +75,7 @@ export const Text = ({
     const variants = {
         default: 'text-on-surface-variant/80',
         primary: 'text-primary dark:text-primary/80',
-        muted: 'text-on-surface-variant/80/70',
+        muted: 'text-on-surface-variant/75',
         success: 'text-success',
         error: 'text-error',
         warning: 'text-warning',

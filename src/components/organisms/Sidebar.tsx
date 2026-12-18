@@ -107,7 +107,7 @@ export function Sidebar({ activePage, onNavigate }: SidebarProps) {
     };
 
     return (
-        <div className={cn(
+        <aside className={cn(
             "h-full bg-surface backdrop-blur-md border-r border-outline-variant/30 transition-all duration-300 flex flex-col",
             collapsed ? "w-16" : "w-64"
         )}>
@@ -135,6 +135,7 @@ export function Sidebar({ activePage, onNavigate }: SidebarProps) {
                 <Button
                     variant="ghost" size="icon"
                     onClick={() => setCollapsed(!collapsed)}
+                    title={collapsed ? t('sidebar.expand', 'Expand sidebar') : t('sidebar.collapse', 'Collapse sidebar')}
                     className="w-8 h-8 rounded-full text-on-surface-variant/80 hover:text-on-surface/80 transition-transform active:scale-95"
                 >
                     <motion.div
@@ -358,6 +359,6 @@ export function Sidebar({ activePage, onNavigate }: SidebarProps) {
                     </span>
                 </div>}
             </div>
-        </div >
+        </aside>
     );
 }

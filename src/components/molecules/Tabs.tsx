@@ -85,7 +85,7 @@ export const Tabs = ({
                         {isActive && variant === 'pills' && (
                             <motion.div
                                 layoutId={tab.selected !== undefined ? `${activeTabId}-${tab.id}` : activeTabId}
-                                className="absolute inset-0 bg-primary/10 rounded-2xl shadow-s border border-outline-variant/30"
+                                className="absolute inset-0 bg-primary/10 rounded-2xl shadow-sm border border-outline-variant/30"
                                 transition={{ type: "spring", duration: 0.5 }}
                             />
                         )}
