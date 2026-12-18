@@ -74,6 +74,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(({
             disabled={disabled || isLoading}
             data-tooltip={title}
             data-position={tooltipPosition}
+            aria-label={props['aria-label'] ?? (size === 'icon' ? title : undefined)}
             {...props}
         >
             {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

@@ -10,6 +10,22 @@
 -keep class * extends com.google.gson.reflect.TypeToken
 -dontwarn com.google.gson.**
 
-# Keep CameraX & ML Kit
+# Keep CameraX & ML Kit Barcode Scanning (including barhopper JNI and component registrars)
 -keep class androidx.camera.** { *; }
 -dontwarn androidx.camera.**
+
+-keep class com.google.mlkit.** { *; }
+-keep interface com.google.mlkit.** { *; }
+-keep class com.google.android.libraries.barhopper.** { *; }
+-keep class com.google.android.gms.vision.** { *; }
+-keep class com.google.android.gms.internal.mlkit_vision_barcode.** { *; }
+-keep class com.google.android.gms.internal.mlkit_vision_common.** { *; }
+-keep class com.google.android.gms.internal.mlkit_common.** { *; }
+-keep class com.google.android.odml.** { *; }
+-keep class com.google.firebase.components.** { *; }
+-dontwarn com.google.mlkit.**
+-dontwarn com.google.android.libraries.barhopper.**
+-dontwarn com.google.android.gms.vision.**
+-dontwarn com.google.android.gms.internal.mlkit_**
+-dontwarn com.google.android.odml.**
+-dontwarn com.google.firebase.components.**

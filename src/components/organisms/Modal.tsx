@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
 import clsx from "clsx";
 import { AnimatePresence, motion } from "framer-motion";
 import { Button } from "@/components/atoms/Button";
@@ -15,6 +16,7 @@ interface ModalProps {
 }
 
 export function Modal({ isOpen, onClose, title, children, className, zIndex }: ModalProps) {
+    const { t } = useTranslation();
     const overlayRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -72,7 +74,7 @@ export function Modal({ isOpen, onClose, title, children, className, zIndex }: M
                             <Button
                                 variant="ghost" size="icon"
                                 onClick={onClose}
-                                aria-label="Close"
+                                aria-label={t('common.close', 'Close')}
                                 className="w-8 h-8 text-on-surface/80 hover:text-on-surface-variant/80 rounded-full"
                             >
                                 <X size={20} />

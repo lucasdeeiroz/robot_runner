@@ -18,6 +18,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -70,9 +72,9 @@ fun HomeSubTab(
                     modifier = Modifier.weight(1f).padding(end = 8.dp)
                 ) {
                     androidx.compose.material3.Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Default.Build,
+                        imageVector = Icons.Rounded.Sync,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
+                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -94,7 +96,7 @@ fun HomeSubTab(
                         containerColor = if (telemetry.isServerRunning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                         contentColor = if (telemetry.isServerRunning) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary
                     ),
-                    modifier = Modifier.size(44.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = if (telemetry.isServerRunning) Icons.Default.Stop else Icons.Default.PlayArrow,
@@ -140,7 +142,7 @@ fun HomeSubTab(
             Text(
                 text = stringResource(id = R.string.desc_local_device_status),
                 fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
             )
             Spacer(modifier = Modifier.height(14.dp))
             Row(
@@ -157,14 +159,12 @@ fun HomeSubTab(
                 GaugeCard(
                     title = stringResource(id = R.string.gauge_storage_title),
                     value = "${telemetry.storagePercent}%",
-                    subtitle = "${telemetry.storageUsedGb}/${telemetry.storageTotalGb} GB",
+                    subtitle = String.format(java.util.Locale.US, "%.1f / %.1f GB", telemetry.storageUsedGb, telemetry.storageTotalGb),
                     color = Color(0xFFA855F7),
                     modifier = Modifier.weight(1f)
                 )
             }
         }
-
-        Spacer(modifier = Modifier.height(8.dp))
 
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -203,7 +203,7 @@ fun HomeSubTab(
                             contentAlignment = Alignment.Center
                         ) {
                             androidx.compose.material3.Icon(
-                                imageVector = androidx.compose.material.icons.Icons.Default.Build, // Computer icon fallback
+                                imageVector = Icons.Rounded.Computer,
                                 contentDescription = stringResource(id = R.string.label_host),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp)

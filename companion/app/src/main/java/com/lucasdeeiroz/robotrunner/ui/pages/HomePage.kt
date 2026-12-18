@@ -322,53 +322,54 @@ fun HomePage(
                     }
                 }
                     
-                    PrimaryTabRow(
-                        selectedTabIndex = if (currentSection > 2) -1 else currentSection,
-                        containerColor = colorScheme.surface,
-                        contentColor = MaterialTheme.colorScheme.primary,
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp, horizontal = 16.dp)
-                            .clip(RoundedCornerShape(16.dp)),
-                        divider = {},
-                        indicator = {}
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(colorScheme.surface),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         val tabs = listOf(
-                            stringResource(id = R.string.tab_main_home) to Icons.Default.Home,
-                            stringResource(id = R.string.tab_main_run) to Icons.Default.PlayArrow,
+                            stringResource(id = R.string.tab_main_home) to Icons.Rounded.Home,
+                            stringResource(id = R.string.tab_main_run) to Icons.Rounded.PlayArrow,
                             stringResource(id = R.string.tab_main_tests) to Icons.AutoMirrored.Rounded.List
                         )
                         tabs.forEachIndexed { index, (label, icon) ->
-                            Tab(
-                                selected = currentSection == index,
-                                onClick = { currentSection = index },
+                            val isSelected = currentSection == index
+                            Box(
                                 modifier = Modifier
-                                    .padding(horizontal = 4.dp)
+                                    .weight(if (isSelected) 1.6f else 1f)
+                                    .heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(if (currentSection == index) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent),
-                                text = { 
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        androidx.compose.material3.Icon(
-                                            imageVector = icon,
-                                            contentDescription = label,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        AnimatedVisibility(visible = currentSection == index) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text(
-                                                    label,
-                                                    fontSize = 13.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    maxLines = 1
-                                                )
-                                            }
+                                    .background(if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent)
+                                    .clickable { currentSection = index }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    androidx.compose.material3.Icon(
+                                        imageVector = icon,
+                                        contentDescription = label,
+                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    AnimatedVisibility(visible = isSelected) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                label,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
                                         }
                                     }
-                                },
-                                selectedContentColor = MaterialTheme.colorScheme.primary,
-                                unselectedContentColor = colorScheme.onSurfaceVariant
-                            )
+                                }
+                            }
                         }
                     }
                 }
