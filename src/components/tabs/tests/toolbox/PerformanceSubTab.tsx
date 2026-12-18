@@ -525,8 +525,11 @@ export const PerformanceSubTab = React.memo(function PerformanceSubTab({
                                         </div>
                                         <ProgressBar value={stats.battery_level} max={100} color={getBatteryColor(stats.battery_level).replace("text-", "bg-")} />
                                         <div className="text-xs text-right mt-1 text-on-surface/80">
-                                            {getBatteryStatusText(stats.battery_status || '', stats.battery_power_source || '')}
-                                            {batteryEstimate && ` • ${batteryEstimate}`}
+                                            {(() => {
+                                                const statusText = getBatteryStatusText(stats.battery_status || '', stats.battery_power_source || '');
+                                                const showEstimate = batteryEstimate && !statusText.includes(batteryEstimate);
+                                                return `${statusText}${showEstimate ? ` • ${batteryEstimate}` : ''}`;
+                                            })()}
                                         </div>
                                     </Card>
                                 </div>
@@ -604,7 +607,23 @@ export const PerformanceSubTab = React.memo(function PerformanceSubTab({
                                     </div>
                                 </div>
                                 {showChartsSection && (
-                                    <PerformanceCharts history={frozenHistory} t={t} selectedPackage={selectedPackage} />
+                                    <div className="space-y-2">
+                                        <div className="flex flex-wrap items-center gap-4 text-[11px] font-medium text-on-surface-variant/80 px-1">
+                                            <span className="inline-flex items-center gap-1.5">
+                                                <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />
+                                                {t('performance.cpu', 'CPU')} (%)
+                                            </span>
+                                            <span className="inline-flex items-center gap-1.5">
+                                                <span className="w-2.5 h-2.5 rounded-full bg-purple-500" />
+                                                {t('performance.ram', 'RAM')} (MB)
+                                            </span>
+                                            <span className="inline-flex items-center gap-1.5">
+                                                <span className="w-2.5 h-2.5 rounded-full bg-success" />
+                                                {t('performance.battery', 'Battery')} (%)
+                                            </span>
+                                        </div>
+                                        <PerformanceCharts history={frozenHistory} t={t} selectedPackage={selectedPackage} />
+                                    </div>
                                 )}
                             </div>
                         )}

@@ -466,7 +466,7 @@ export const DeviceViewport: React.FC<DeviceViewportProps> = ({
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: -10, scale: 0.9 }}
                         transition={{ duration: 0.3 }}
-                        className="absolute top-1.5 right-2 z-[60]"
+                        className="absolute bottom-2 right-2 z-[60]"
                     >
                         {uiTreeSource === 'companion' ? (
                             <CompanionBadge
