@@ -501,7 +501,7 @@ export const PerformanceSubTab = React.memo(function PerformanceSubTab({
                                     <Card title={t('performance.ram')} icon={<CircuitBoard size={24} className="text-purple-500" />}>
                                         <div className="flex items-end gap-2 mt-2">
                                             <span className="text-4xl font-bold text-on-surface/90">
-                                                {formatBytes(stats.ram_used, false)}
+                                                {formatBytes(stats.ram_used)}
                                             </span>
                                             <span className="text-xs text-on-surface-variant/80 mb-1">
                                                 / {formatBytes(stats.ram_total)}

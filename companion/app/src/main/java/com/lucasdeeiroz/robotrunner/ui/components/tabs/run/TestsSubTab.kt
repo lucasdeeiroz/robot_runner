@@ -539,12 +539,12 @@ fun TestsSubTab() {
                             },
                             trailingIcon = {
                                 if (searchQuery.isNotEmpty()) {
-                                    IconButton(onClick = { searchQuery = "" }, modifier = Modifier.size(24.dp)) {
+                                    IconButton(onClick = { searchQuery = "" }, modifier = Modifier.size(40.dp)) {
                                         Icon(
                                             imageVector = Icons.Rounded.Close,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                            modifier = Modifier.size(14.dp)
+                                            contentDescription = stringResource(id = android.R.string.cancel),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                            modifier = Modifier.size(16.dp)
                                         )
                                     }
                                 }

@@ -555,7 +555,7 @@ export function LogcatSubTab({ selectedDevice, isTestRunning = false, allowActio
             <div className="flex flex-wrap items-center justify-between gap-2 w-full mt-2">
                 <div className="flex flex-wrap items-center gap-2">
                     {/* Package Selector */}
-                    <div className="w-40">
+                    <div className="w-52">
                         <Select
                             options={[
                                 { label: t('logcat.entire_system'), value: "" },
