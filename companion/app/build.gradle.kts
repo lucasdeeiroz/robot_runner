@@ -13,8 +13,8 @@ android {
         applicationId = "com.lucasdeeiroz.robotrunner"
         minSdk = 24
         targetSdk = 37
-        versionCode = 3000273
-        versionName = "3.0.2-stable3"
+        versionCode = 3000371
+        versionName = "3.0.3-stable1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
