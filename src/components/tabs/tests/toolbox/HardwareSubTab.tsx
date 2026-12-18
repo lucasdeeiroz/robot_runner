@@ -510,44 +510,44 @@ export function HardwareSubTab({ selectedDevice, isTestRunning, allowActionsDuri
                             <Button variant="primary" onClick={sendDeepLink} disabled={disabled || !deepLinkUri}>
                                 {t('toolbox.hardware.deeplink.send', 'Launch Deep Link')}
                             </Button>
+                        </div>
+                    </Section>
 
-                            {/* Permissions Toggles */}
-                            <Section
-                                title={t('toolbox.hardware.permission.title', 'Permissions')}
-                                icon={Shield}
-                            >
-                                <div className="flex flex-col gap-4">
-                                    <Select
-                                        value={targetPackage}
-                                        onChange={(e) => setTargetPackage(e.target.value)}
-                                        disabled={disabled || appPackages.length === 0}
-                                        options={appPackages.map(pkg => ({ label: pkg, value: pkg }))}
-                                        dropdownPosition="top"
-                                    />
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div className="flex items-center gap-2"><Camera size={16} /> {t('toolbox.hardware.permission.camera', 'Camera')}</div>
-                                        <div className="flex gap-2 justify-end">
-                                            <Button variant="secondary" onClick={() => togglePermission('android.permission.CAMERA', true)} disabled={disabled}>{t('toolbox.hardware.permission.grant', 'Grant')}</Button>
-                                            <Button variant="outline" onClick={() => togglePermission('android.permission.CAMERA', false)} disabled={disabled}>{t('toolbox.hardware.permission.revoke', 'Revoke')}</Button>
-                                        </div>
-                                        <div className="flex items-center gap-2"><Locate size={16} /> {t('toolbox.hardware.permission.location', 'Location')}</div>
-                                        <div className="flex gap-2 justify-end">
-                                            <Button variant="secondary" onClick={() => togglePermission('android.permission.ACCESS_FINE_LOCATION', true)} disabled={disabled}>{t('toolbox.hardware.permission.grant', 'Grant')}</Button>
-                                            <Button variant="outline" onClick={() => togglePermission('android.permission.ACCESS_FINE_LOCATION', false)} disabled={disabled}>{t('toolbox.hardware.permission.revoke', 'Revoke')}</Button>
-                                        </div>
-                                        <div className="flex items-center gap-2"><Bell size={16} /> {t('toolbox.hardware.permission.notifications', 'Notifications')}</div>
-                                        <div className="flex gap-2 justify-end">
-                                            <Button variant="secondary" onClick={() => togglePermission('android.permission.POST_NOTIFICATIONS', true)} disabled={disabled}>{t('toolbox.hardware.permission.grant', 'Grant')}</Button>
-                                            <Button variant="outline" onClick={() => togglePermission('android.permission.POST_NOTIFICATIONS', false)} disabled={disabled}>{t('toolbox.hardware.permission.revoke', 'Revoke')}</Button>
-                                        </div>
-                                        <div className="flex items-center gap-2"><HardDrive size={16} /> {t('toolbox.hardware.permission.storage', 'Storage')}</div>
-                                        <div className="flex gap-2 justify-end">
-                                            <Button variant="secondary" onClick={() => togglePermission('android.permission.READ_EXTERNAL_STORAGE', true)} disabled={disabled}>{t('toolbox.hardware.permission.grant', 'Grant')}</Button>
-                                            <Button variant="outline" onClick={() => togglePermission('android.permission.READ_EXTERNAL_STORAGE', false)} disabled={disabled}>{t('toolbox.hardware.permission.revoke', 'Revoke')}</Button>
-                                        </div>
-                                    </div>
+                    {/* Permissions Toggles */}
+                    <Section
+                        title={t('toolbox.hardware.permission.title', 'Permissions')}
+                        icon={Shield}
+                    >
+                        <div className="flex flex-col gap-4">
+                            <Select
+                                value={targetPackage}
+                                onChange={(e) => setTargetPackage(e.target.value)}
+                                disabled={disabled || appPackages.length === 0}
+                                options={appPackages.map(pkg => ({ label: pkg, value: pkg }))}
+                                dropdownPosition="top"
+                            />
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="flex items-center gap-2"><Camera size={16} /> {t('toolbox.hardware.permission.camera', 'Camera')}</div>
+                                <div className="flex gap-2 justify-end">
+                                    <Button variant="secondary" onClick={() => togglePermission('android.permission.CAMERA', true)} disabled={disabled}>{t('toolbox.hardware.permission.grant', 'Grant')}</Button>
+                                    <Button variant="outline" onClick={() => togglePermission('android.permission.CAMERA', false)} disabled={disabled}>{t('toolbox.hardware.permission.revoke', 'Revoke')}</Button>
                                 </div>
-                            </Section>
+                                <div className="flex items-center gap-2"><Locate size={16} /> {t('toolbox.hardware.permission.location', 'Location')}</div>
+                                <div className="flex gap-2 justify-end">
+                                    <Button variant="secondary" onClick={() => togglePermission('android.permission.ACCESS_FINE_LOCATION', true)} disabled={disabled}>{t('toolbox.hardware.permission.grant', 'Grant')}</Button>
+                                    <Button variant="outline" onClick={() => togglePermission('android.permission.ACCESS_FINE_LOCATION', false)} disabled={disabled}>{t('toolbox.hardware.permission.revoke', 'Revoke')}</Button>
+                                </div>
+                                <div className="flex items-center gap-2"><Bell size={16} /> {t('toolbox.hardware.permission.notifications', 'Notifications')}</div>
+                                <div className="flex gap-2 justify-end">
+                                    <Button variant="secondary" onClick={() => togglePermission('android.permission.POST_NOTIFICATIONS', true)} disabled={disabled}>{t('toolbox.hardware.permission.grant', 'Grant')}</Button>
+                                    <Button variant="outline" onClick={() => togglePermission('android.permission.POST_NOTIFICATIONS', false)} disabled={disabled}>{t('toolbox.hardware.permission.revoke', 'Revoke')}</Button>
+                                </div>
+                                <div className="flex items-center gap-2"><HardDrive size={16} /> {t('toolbox.hardware.permission.storage', 'Storage')}</div>
+                                <div className="flex gap-2 justify-end">
+                                    <Button variant="secondary" onClick={() => togglePermission('android.permission.READ_EXTERNAL_STORAGE', true)} disabled={disabled}>{t('toolbox.hardware.permission.grant', 'Grant')}</Button>
+                                    <Button variant="outline" onClick={() => togglePermission('android.permission.READ_EXTERNAL_STORAGE', false)} disabled={disabled}>{t('toolbox.hardware.permission.revoke', 'Revoke')}</Button>
+                                </div>
+                            </div>
                         </div>
                     </Section>
                 </div>
