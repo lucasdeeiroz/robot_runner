@@ -122,8 +122,7 @@ fun InspectorSubTab() {
                     }
 
                     // Floating HUD Toggle Chip
-                    FilterChip(
-                        selected = isHudRunning,
+                    Button(
                         onClick = {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
                                 val intent = Intent(
@@ -147,29 +146,26 @@ fun InspectorSubTab() {
                                 }
                             }
                         },
-                        label = {
-                            Text(
-                                text = if (isHudRunning) stringResource(id = R.string.btn_stop_hud) else stringResource(
-                                    id = R.string.btn_start_hud
-                                ),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.Layers,
-                                contentDescription = null,
-                                modifier = Modifier.size(14.dp),
-                                tint = if (isHudRunning) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        },
-                        shape = RoundedCornerShape(8.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                            selectedLabelColor = MaterialTheme.colorScheme.primary
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isHudRunning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isHudRunning) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
                         )
-                    )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (isHudRunning) stringResource(id = R.string.btn_stop_hud) else stringResource(
+                                id = R.string.btn_start_hud
+                            ),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }

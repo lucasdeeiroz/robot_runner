@@ -474,8 +474,8 @@ fun PillTabBar(
 
     Row(
         modifier = Modifier
-            .glassmorphicBackground(colorScheme.surfaceVariant, RoundedCornerShape(16.dp))
-            .border(1.dp, colorScheme.outlineVariant.copy(alpha = 0.3f), RoundedCornerShape(16.dp))
+            .background(colorScheme.surfaceContainerHigh, RoundedCornerShape(16.dp))
+            .border(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
             .clip(RoundedCornerShape(16.dp))
             .padding(4.dp)
             .horizontalScroll(androidx.compose.foundation.rememberScrollState()),
