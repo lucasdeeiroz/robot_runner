@@ -209,7 +209,7 @@ export function useFlowchartLayout({ maps = [], activeProfileId, onRefresh, sett
                 result = await reorganizeWithAntigravity(context, settings.paths.automationRoot || '', language, undefined, customPrompt, settings.antigravityApiKey);
             } else {
                 const apiKey = settings.geminiApiKey;
-                const model = settings.geminiModel || 'gemini-1.5-pro';
+                const model = settings.geminiModel || 'gemini-3.5-flash-lite';
                 result = await reorganizeWithGemini(context, apiKey, model, language, controller.signal, customPrompt);
             }
 

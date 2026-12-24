@@ -1,21 +1,51 @@
 
+interface GeminiResponsePart {
+    text?: string;
+    thought?: boolean;
+}
+
 interface GeminiResponse {
-    candidates: {
-        content: {
-            parts: {
-                text: string;
-            }[];
+    candidates?: {
+        content?: {
+            parts?: GeminiResponsePart[];
         };
         finishReason?: string;
-        safetyRatings?: any[];
+        safetyRatings?: unknown[];
     }[];
-    error?: {
-        message: string;
+    usageMetadata?: {
+        promptTokenCount?: number;
+        candidatesTokenCount?: number;
+        totalTokenCount?: number;
+        thoughtsTokenCount?: number;
     };
+    error?: {
+        code?: number;
+        message?: string;
+        status?: string;
+    };
+}
+
+export interface GeminiAskOptions {
+    temperature?: number;
+    maxOutputTokens?: number;
+    topP?: number;
+    topK?: number;
+    responseMimeType?: string;
+    responseSchema?: Record<string, unknown>;
+    thinkingLevel?: 'minimal' | 'low' | 'medium' | 'high';
+    taskTier?: GeminiTaskTier;
+    perModelTimeoutMs?: number;
+    onLog?: (msg: string) => void;
 }
 
 import { ScreenMap, UIElementMap } from '@/lib/types';
 import { withModelRotation } from './aiFallback';
+import {
+    GeminiTaskTier,
+    getGeminiFallbackChain,
+    refreshGeminiModelsCatalog,
+    resolveActiveGeminiModel,
+} from './geminiCatalog';
 import { DeepAnalysisContext } from "./historyAnalysisUtils";
 import { getExplorationPrompt, formatExistingMaps, getRefinedTestCasesPrompt, getRefinedTraditionalTestCasesPrompt, getRefinedPBIPrompt, getRefinedImprovementPrompt, getRefinedBugPrompt, getRefinedRobotScriptPrompt, getFlowchartLayoutPrompt, getElementNamingPrompt, getScreenTaggingPrompt, getTestHistoryAnalysisPrompt, getExecutionSummaryPrompt, getQAAssistantWrapper, getAutonomousAgentPrompt } from "./prompts";
 import { fetch } from '@tauri-apps/plugin-http';
@@ -109,8 +139,25 @@ export async function generateRefinedTestCases(
     );
 }
 
+function extractCandidateText(data: GeminiResponse): string {
+    const parts = data.candidates?.[0]?.content?.parts;
+    if (!Array.isArray(parts) || parts.length === 0) return '';
+    return parts
+        .filter((part) => !part.thought && typeof part.text === 'string')
+        .map((part) => part.text as string)
+        .join('')
+        .trim();
+}
+
+function createTruncatedError(model: string): Error & { isTruncated: boolean } {
+    const err = new Error(`MAX_TOKENS: Response from ${model} was truncated by the output token limit.`) as Error & { isTruncated: boolean };
+    err.isTruncated = true;
+    return err;
+}
+
 /**
- * Generic AI query for Gemini with multi-modal (image) support.
+ * Generic AI query for Gemini with multi-modal (image) support,
+ * thought-safe parsing, dynamic catalog refresh, and quota-aware fallback.
  */
 export async function askGemini(
     prompt: string,
@@ -119,11 +166,16 @@ export async function askGemini(
     systemInstruction?: string,
     imageBase64?: string, // Data URL format
     signal?: AbortSignal,
-    options?: any
+    options?: GeminiAskOptions
 ): Promise<string> {
     if (!apiKey) throw new Error("Missing Gemini API Key");
 
-    const parts: any[] = [{ text: prompt }];
+    // Keep the model catalog fresh in the background (6h cache).
+    refreshGeminiModelsCatalog(apiKey).catch(() => {
+        // Fallback chain handles catalog fetch errors gracefully.
+    });
+
+    const parts: Record<string, unknown>[] = [{ text: prompt }];
 
     if (imageBase64) {
         const { mimeType, data } = extractBase64Data(imageBase64);
@@ -135,62 +187,124 @@ export async function askGemini(
         });
     }
 
-    
+    const resolvedModel = resolveActiveGeminiModel(model);
+    const taskTier: GeminiTaskTier = options?.taskTier ?? 'balanced';
+    const modelsOverride = getGeminiFallbackChain(resolvedModel, taskTier);
+    const maxOutputTokens = options?.maxOutputTokens ?? 8192;
+    const perModelTimeoutMs = options?.perModelTimeoutMs ?? (maxOutputTokens >= 8192 ? 45_000 : 25_000);
+    const logCallback = options?.onLog ?? ((msg: string) => console.info(`[Gemini] ${msg}`));
 
-    return withModelRotation('gemini', model, async (currentModel) => {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${currentModel}:generateContent?key=${apiKey}`;
-        
-        const body: any = {
-            contents: [{ role: 'user', parts }],
-            generationConfig: {
-                temperature: options?.temperature ?? 0.4,
-                maxOutputTokens: options?.maxOutputTokens ?? 8192,
+    return withModelRotation(
+        'gemini',
+        resolvedModel,
+        async (currentModel, attemptSignal) => {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${currentModel}:generateContent`;
+
+            const buildBody = (includeThinkingConfig: boolean, includeResponseSchema: boolean) => {
+                const generationConfig: Record<string, unknown> = {
+                    temperature: options?.temperature ?? 0.4,
+                    maxOutputTokens,
+                };
+                if (options?.topP !== undefined) generationConfig.topP = options.topP;
+                if (options?.topK !== undefined) generationConfig.topK = options.topK;
+                if (options?.responseMimeType) {
+                    generationConfig.responseMimeType = options.responseMimeType;
+                }
+                if (includeResponseSchema && options?.responseSchema) {
+                    generationConfig.responseSchema = options.responseSchema;
+                }
+                if (includeThinkingConfig && options?.thinkingLevel && !currentModel.includes('2.5-flash-lite')) {
+                    generationConfig.thinkingConfig = {
+                        thinkingLevel: options.thinkingLevel,
+                    };
+                }
+
+                const payload: Record<string, unknown> = {
+                    contents: [{ role: 'user', parts }],
+                    generationConfig,
+                };
+
+                if (systemInstruction) {
+                    payload.system_instruction = { parts: [{ text: systemInstruction }] };
+                }
+
+                return payload;
+            };
+
+            const executeRequest = async (includeThinkingConfig: boolean, includeResponseSchema: boolean) => {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'x-goog-api-key': apiKey,
+                    },
+                    signal: attemptSignal,
+                    body: JSON.stringify(buildBody(includeThinkingConfig, includeResponseSchema)),
+                });
+
+                if (!response.ok) {
+                    const errData = (await response.json().catch(() => ({}))) as { error?: { message?: string } };
+                    const errMsg = errData.error?.message || response.statusText || 'Unknown error';
+                    const formattedErr = `HTTP ${response.status}: ${errMsg}`;
+
+                    if (response.status === 404 || /no longer available/i.test(errMsg)) {
+                        refreshGeminiModelsCatalog(apiKey, true).catch(() => {});
+                    }
+
+                    return { ok: false as const, status: response.status, error: formattedErr };
+                }
+
+                const data = (await response.json()) as GeminiResponse;
+                const finishReason = data.candidates?.[0]?.finishReason;
+                if (finishReason === 'MAX_TOKENS') {
+                    throw createTruncatedError(currentModel);
+                }
+                if (finishReason === 'SAFETY') {
+                    throw new Error(`SAFETY: Response from ${currentModel} was blocked by safety filters.`);
+                }
+
+                const text = extractCandidateText(data);
+                if (!text) {
+                    throw new Error(`Empty response from Gemini (${currentModel})`);
+                }
+                return { ok: true as const, text };
+            };
+
+            const wantThinking = Boolean(options?.thinkingLevel);
+            const wantSchema = Boolean(options?.responseSchema);
+            let result = await executeRequest(wantThinking, wantSchema);
+
+            // Some models reject thinkingConfig or strict responseSchema with HTTP 400; retry once without them.
+            if (!result.ok && result.status === 400 && (wantThinking || wantSchema)) {
+                const errLower = result.error.toLowerCase();
+                const dropThinking = wantThinking && (errLower.includes('thinking') || errLower.includes('unknown name'));
+                const dropSchema = wantSchema && (errLower.includes('schema') || errLower.includes('responsemimetype'));
+                if (dropThinking || dropSchema) {
+                    result = await executeRequest(!dropThinking && wantThinking, !dropSchema && wantSchema);
+                }
             }
-        };
 
-        if (systemInstruction) {
-            body.system_instruction = { parts: [{ text: systemInstruction }] };
-        }
-        
-        if (options?.responseMimeType) {
-            body.generationConfig.responseMimeType = options.responseMimeType;
-        }
+            if (!result.ok) {
+                throw new Error(result.error);
+            }
 
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            return result.text;
+        },
+        logCallback,
+        {
+            modelsOverride,
             signal,
-            body: JSON.stringify(body)
-        });
-
-        if (!response.ok) {
-            const errData = await response.json().catch(() => ({}));
-            const errMsg = errData.error?.message || (typeof errData === 'string' ? errData : JSON.stringify(errData));
-            throw (new Error(errMsg || `API Error: ${response.statusText}`));
+            perModelTimeoutMs,
+            maxAttempts: 5,
         }
-
-        const data: GeminiResponse = await response.json();
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!text) throw new Error("Empty response from Gemini");
-
-        return text.trim();
-    });
+    );
 }
 
 export async function getAvailableModels(apiKey: string): Promise<string[]> {
     if (!apiKey) return [];
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`;
-
     try {
-        const response = await fetch(url);
-        if (!response.ok) {
-            throw new Error(`Failed to list models: ${response.statusText}`);
-        }
-        const data = await response.json();
-        return data.models
-            .map((m: any) => m.name.replace('models/', ''))
-            .filter((name: string) => name.includes('gemini'));
+        return await refreshGeminiModelsCatalog(apiKey, true);
     } catch (e) {
         console.error("Failed to fetch Gemini models:", e);
         throw e;
@@ -225,10 +339,24 @@ export async function suggestElementName(
             prompt,
             apiKey,
             model,
-            "You are a professional QA automation naming assistant. Respond with JSON.",
+            "You are a professional QA automation naming assistant. Respond ONLY with a valid JSON object.",
             undefined,
             signal,
-            { temperature: 0.1, maxOutputTokens: 1024 }
+            {
+                temperature: 0.1,
+                maxOutputTokens: 2048,
+                responseMimeType: "application/json",
+                responseSchema: {
+                    type: "OBJECT",
+                    properties: {
+                        name: { type: "STRING" },
+                        justification: { type: "STRING" },
+                    },
+                    required: ["name", "justification"],
+                },
+                taskTier: "fast",
+                thinkingLevel: "minimal",
+            }
         );
     } catch (error: any) {
         if (error.message.includes("SAFETY")) {
@@ -311,7 +439,15 @@ ${elements.map(el => `- Name: "${el.name}" (Type: ${el.type})`).join('\n')}
 `.trim();
 
     try {
-        const result = await askGemini(prompt, apiKey, model, systemInstruction, imageBase64, signal);
+        const result = await askGemini(
+            prompt,
+            apiKey,
+            model,
+            systemInstruction,
+            imageBase64,
+            signal,
+            { taskTier: "fast", thinkingLevel: "minimal", maxOutputTokens: 1024 }
+        );
         return result.split(',').map(tag => tag.trim()).filter(tag => tag.length > 0);
     } catch (e) {
         console.error("Gemini suggestScreenTags failure:", e);
@@ -364,7 +500,9 @@ export async function analyzeTestHistory(
     const prompt = `History Data (JSON):\n${JSON.stringify(historySummary)}${deepContextStr}`;
 
     try {
-        return await askGemini(prompt, apiKey, model, systemInstruction, imageBase64, signal);
+        return await askGemini(prompt, apiKey, model, systemInstruction, imageBase64, signal, {
+            taskTier: "deep",
+        });
     } catch (e) {
         console.error("Gemini analyzeTestHistory failure:", e);
         throw e;
@@ -469,7 +607,9 @@ export async function summarizeExecution(
     const prompt = `Execution Tree Structure:\n${JSON.stringify(simplify(tree))}${overallStats}${failureContextStr}`;
 
     try {
-        return await askGemini(prompt, apiKey, model, systemInstruction, imageBase64, signal);
+        return await askGemini(prompt, apiKey, model, systemInstruction, imageBase64, signal, {
+            taskTier: "deep",
+        });
     } catch (e) {
         console.error("Gemini summarizeExecution failure:", e);
         throw e;
@@ -606,10 +746,10 @@ TARGET SCENARIO:
 ${targetScenario}
 
 SESSION HISTORY:
-${history.join('\n')}
+${history.slice(-30).join('\n')}
 
 CURRENT XML DUMP:
-${xmlDump}
+${xmlDump.substring(0, 15000)}
     `.trim();
 
     const text = await askGemini(
@@ -619,7 +759,35 @@ ${xmlDump}
         undefined,
         undefined,
         undefined,
-        { temperature: 0.2, topP: 0.8, topK: 40 }
+        {
+            temperature: 0.2,
+            topP: 0.8,
+            topK: 40,
+            responseMimeType: "application/json",
+            responseSchema: {
+                type: "OBJECT",
+                properties: {
+                    thought: { type: "STRING" },
+                    actions: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                type: { type: "STRING" },
+                                command: { type: "STRING" },
+                                locator: { type: "STRING" },
+                                details: { type: "STRING" },
+                            },
+                            required: ["type", "command", "details"],
+                        },
+                    },
+                    isStepCompleted: { type: "BOOLEAN" },
+                    nextExpectedState: { type: "STRING" },
+                },
+                required: ["thought", "actions", "isStepCompleted", "nextExpectedState"],
+            },
+            taskTier: "balanced",
+        }
     );
 
     return safeParseJson<AutonomousActionResponse>(text);

@@ -15,7 +15,7 @@ const DEFAULT_CONFIG: Record<string, any> = {
     "is_cypress_enabled": "false",
     "is_selenium_enabled": "false",
     "min_app_version": "2.2.0",
-    "default_gemini_model": "gemini-3.1-flash-lite",
+    "default_gemini_model": "gemini-3.5-flash-lite",
     "default_claude_model": "claude-3-5-sonnet-20240620",
     "default_openai_model": "gpt-4o",
     "default_scrcpy_args": "-m 1024 -b 2M --max-fps=30 --no-audio --stay-awake",

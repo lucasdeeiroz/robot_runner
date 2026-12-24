@@ -368,7 +368,7 @@ export function RunConsole({ runId, logs, isSessionRunning: isRunning, testPath,
                 for (let attempt = 0; attempt < 2; attempt++) {
                     try {
                         if (provider === 'gemini') {
-                            response = await gemini.generateAutonomousAction(xml, target, aiHistory, settings.geminiApiKey as string, settings.geminiModel || 'gemini-1.5-pro', lang);
+                            response = await gemini.generateAutonomousAction(xml, target, aiHistory, settings.geminiApiKey as string, settings.geminiModel || 'gemini-3.5-flash-lite', lang);
                         } else if (provider === 'openai') {
                             response = await openai.generateAutonomousAction(xml, target, aiHistory, settings.openaiApiKey as string, settings.openaiModel || 'gpt-4o', lang);
                         } else if (provider === 'claude') {

@@ -5,6 +5,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { feedback } from './feedback';
 import { checkForUpdates, UpdateInfo } from './updater';
 import { getRemoteString } from './remoteConfig';
+import { DEFAULT_GEMINI_MODEL, isDeprecatedGeminiModel, resolveActiveGeminiModel } from './dashboard/geminiCatalog';
 
 export interface SystemVersions {
     adb: string;
@@ -224,7 +225,7 @@ const getDefaultSettings = (): AppSettings => ({
 
     aiProvider: 'gemini',
     geminiApiKey: '',
-    geminiModel: 'gemini-2.5-flash',
+    geminiModel: DEFAULT_GEMINI_MODEL,
     claudeApiKey: '',
     claudeModel: 'claude-3-5-sonnet-20241022',
     openaiApiKey: '',
@@ -695,7 +696,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
                         // Active Migration for Remote Config overrides
                         const s = migrated.profiles[pid].settings;
                         const ds = getDefaultSettings();
-                        if (s.geminiModel === 'gemini-1.5-flash') s.geminiModel = ds.geminiModel;
+                        if (isDeprecatedGeminiModel(s.geminiModel)) s.geminiModel = resolveActiveGeminiModel(s.geminiModel);
                         if (s.claudeModel === 'claude-3-5-sonnet-20240620') s.claudeModel = ds.claudeModel;
                         if (s.openaiModel === 'gpt-4o') s.openaiModel = ds.openaiModel;
                         if (!isValidLogcatLevel(s.logcatLevel)) s.logcatLevel = ds.logcatLevel;
@@ -724,7 +725,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
                     // Active Migration for old flat format
                     const ds = getDefaultSettings();
-                    if (migratedSettings.geminiModel === 'gemini-1.5-flash') migratedSettings.geminiModel = ds.geminiModel;
+                    if (isDeprecatedGeminiModel(migratedSettings.geminiModel)) migratedSettings.geminiModel = resolveActiveGeminiModel(migratedSettings.geminiModel);
                     if (migratedSettings.claudeModel === 'claude-3-5-sonnet-20240620') migratedSettings.claudeModel = ds.claudeModel;
                     if (migratedSettings.openaiModel === 'gpt-4o') migratedSettings.openaiModel = ds.openaiModel;
                     if (!isValidLogcatLevel(migratedSettings.logcatLevel)) migratedSettings.logcatLevel = ds.logcatLevel;
