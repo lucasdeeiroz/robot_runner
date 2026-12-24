@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '@/lib/transport';
 import {
     Check, Scan, Home, ArrowLeft, Rows, X, GitGraph, Trash2, Plus, FileClock, SearchCode, ChevronDown, ChevronUp, ChevronRight,
     FileCode, FileStack, Upload, Download, Eye, EyeClosed, Settings2, Sparkles, Save
@@ -2063,7 +2063,7 @@ export function MapperSubTab({ isActive, selectedDeviceId }: MapperSubTabProps) 
                                                             });
 
                                                             if (savePathXML) {
-                                                                const { invoke } = await import('@tauri-apps/api/core');
+                                                                const { invoke } = await import('@/lib/transport');
                                                                 await invoke('fs_write_text_file', { path: savePathXML, content: xmlData });
                                                                 feedback.toast.success(t('mapper.export.flows_success', { defaultValue: 'TestLink XML exported successfully.' }));
                                                             }
@@ -2075,7 +2075,7 @@ export function MapperSubTab({ isActive, selectedDeviceId }: MapperSubTabProps) 
                                                             });
 
                                                             if (savePathBDD) {
-                                                                const { invoke } = await import('@tauri-apps/api/core');
+                                                                const { invoke } = await import('@/lib/transport');
                                                                 await invoke('fs_write_text_file', { path: savePathBDD, content: bddData });
                                                                 feedback.toast.success(t('mapper.export.flows_success', { defaultValue: 'Robot BDD exported successfully.' }));
                                                             }

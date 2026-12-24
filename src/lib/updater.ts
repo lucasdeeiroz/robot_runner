@@ -1,6 +1,7 @@
 
 import { getVersion } from '@tauri-apps/api/app';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke, isTauri } from '@tauri-apps/api/core';
+import pkg from '../../package.json';
 import { gt } from 'semver';
 import { platform } from '@tauri-apps/plugin-os';
 import { tempDir, join } from '@tauri-apps/api/path';
@@ -57,7 +58,18 @@ export interface UpdateInfo {
 
 
 export async function checkForUpdates(channel: 'stable' | 'beta' | 'alpha' = 'stable'): Promise<UpdateInfo> {
-    let currentVersion = '0.0.0';
+    if (!isTauri()) {
+        return {
+            available: false,
+            currentVersion: pkg.version,
+            latestVersion: pkg.version,
+            url: '',
+            notes: '',
+            assets: []
+        };
+    }
+
+    let currentVersion = pkg.version;
     try {
         currentVersion = await getVersion();
     } catch (e) {

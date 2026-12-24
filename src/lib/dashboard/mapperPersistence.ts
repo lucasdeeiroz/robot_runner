@@ -1,8 +1,11 @@
 import { ScreenMap, FlowchartLayout } from '@/lib/types';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke, isTauriRuntime } from '@/lib/transport';
 import { appLocalDataDir, join } from '@tauri-apps/api/path';
 
 const getMapsDir = async (profileId: string) => {
+    if (!isTauriRuntime()) {
+        return `web-maps/${profileId}/screens`;
+    }
     const localData = await appLocalDataDir();
     return await join(localData, 'maps', profileId, 'screens');
 };

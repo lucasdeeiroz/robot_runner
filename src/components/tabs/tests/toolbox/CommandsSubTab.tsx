@@ -1,8 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Terminal, Send, Trash2, Power, Wifi, Smartphone, Battery, Save, Star, X, Square, Globe, Activity, Clock, Package, PackageSearch, Cpu, LayoutTemplate, Maximize, Grid } from "lucide-react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, listen, type UnlistenFn } from "@/lib/transport";
 import { useTranslation } from "react-i18next";
-import { listen, UnlistenFn } from "@tauri-apps/api/event";
 import { Modal } from "@/components/organisms/Modal";
 import { feedback } from "@/lib/feedback";
 import { Section } from "@/components/organisms/Section";

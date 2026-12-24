@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke, isTauriRuntime, webUsbAdb } from '@/lib/transport';
 import { Device } from '@/lib/types';
 import { feedback } from '@/lib/feedback';
 
@@ -11,6 +11,9 @@ interface DeviceContextType {
     setSelectedDevices: (ids: string[]) => void;
     toggleDevice: (udid: string, multi: boolean) => void;
     selectSingleDevice: (udid: string) => void;
+    webUsbSupported: boolean;
+    connectWebUsbDevice: () => Promise<void>;
+    disconnectWebUsbDevice: (udid: string) => Promise<void>;
 }
 
 const DeviceContext = createContext<DeviceContextType | undefined>(undefined);
@@ -19,8 +22,14 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
     const [devices, setDevices] = useState<Device[]>([]);
     const [selectedDevices, setSelectedDevices] = useState<string[]>([]);
     const [loading, setLoading] = useState(false);
+    const webUsbSupported = !isTauriRuntime() && webUsbAdb.isSupported();
 
     const loadDevices = useCallback(async () => {
+        if (!isTauriRuntime() && !webUsbAdb.isSupported()) {
+            setDevices([]);
+            setLoading(false);
+            return;
+        }
         setLoading(true);
         try {
             const list = await invoke<Device[]>('get_connected_devices');
@@ -50,15 +59,42 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
             });
 
         } catch (e) {
-            feedback.toast.error("devices.load_error", e);
+            if (isTauriRuntime()) {
+                feedback.toast.error("devices.load_error", e);
+            }
         } finally {
             setLoading(false);
         }
     }, []);
 
-    // Load on mount
+    const connectWebUsbDevice = useCallback(async () => {
+        if (isTauriRuntime()) return;
+        try {
+            const entry = await webUsbAdb.requestDevice();
+            if (entry) {
+                await loadDevices();
+                feedback.toast.success("home.webusb.connected");
+            }
+        } catch (e) {
+            const msg = e instanceof Error ? e.message : String(e);
+            feedback.toast.raw.error(msg);
+        }
+    }, [loadDevices]);
+
+    const disconnectWebUsbDevice = useCallback(async (udid: string) => {
+        if (isTauriRuntime()) return;
+        await webUsbAdb.disconnectDevice(udid);
+        await loadDevices();
+    }, [loadDevices]);
+
+    // Load on mount and subscribe to WebUSB connection changes in Web Mode
     useEffect(() => {
         loadDevices();
+        if (!isTauriRuntime()) {
+            return webUsbAdb.subscribe(() => {
+                void loadDevices();
+            });
+        }
     }, [loadDevices]);
 
     const toggleDevice = useCallback((udid: string, multi: boolean) => {
@@ -85,7 +121,10 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
             loadDevices,
             setSelectedDevices,
             toggleDevice,
-            selectSingleDevice
+            selectSingleDevice,
+            webUsbSupported,
+            connectWebUsbDevice,
+            disconnectWebUsbDevice
         }}>
             {children}
         </DeviceContext.Provider>

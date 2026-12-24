@@ -5,7 +5,7 @@ import { useSettings } from "@/lib/settings";
 import { HistoryCharts } from "@/components/organisms/HistoryCharts";
 import { Cloud, XCircle, Calendar, ChevronDown, ChevronRight, CheckCircle, Clock, PieChart, Search, RefreshCw, Settings, HardDrive } from 'lucide-react';
 import clsx from 'clsx';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke, isTauri } from '@tauri-apps/api/core';
 import { useTranslation } from "react-i18next";
 import { feedback } from '@/lib/feedback';
 import { Section } from "@/components/organisms/Section";
@@ -157,6 +157,11 @@ export function HistorySubTab({ onNavigate }: HistorySubTabProps) {
     }, [settings.paths.logs, user?.uid, activeProfileName, settings.automationFramework]);
 
     const loadHistory = async (refresh: boolean = false) => {
+        if (!isTauri()) {
+            setHistory([]);
+            setLoadingHistory(false);
+            return;
+        }
         setLoadingHistory(true);
         try {
             // 1. Load Local Logs from File System

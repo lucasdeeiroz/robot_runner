@@ -1,12 +1,12 @@
 
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Smartphone, RefreshCw, History, Activity, Zap, Wifi } from 'lucide-react';
+import { Smartphone, RefreshCw, History, Activity, Zap, Wifi, Usb, Globe } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useDevices } from '@/lib/deviceStore';
 import { DeviceCard } from '@/components/molecules/DeviceCard';
 import { HistoryCharts } from '@/components/organisms/HistoryCharts';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke, isTauriRuntime, webUsbAdb } from '@/lib/transport';
 import { TestLog, getCachedHistory, setCachedHistory } from '@/lib/historyCache';
 import { useSettings } from '@/lib/settings';
 import { feedback } from '@/lib/feedback';
@@ -31,7 +31,7 @@ interface HomeSubTabProps {
 export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
     const { t } = useTranslation();
     const { settings } = useSettings();
-    const { devices, loading: loadingDevices, loadDevices } = useDevices();
+    const { devices, loading: loadingDevices, loadDevices, webUsbSupported, connectWebUsbDevice } = useDevices();
     const [history, setHistory] = useState<TestLog[]>(getCachedHistory());
     const [loadingHistory, setLoadingHistory] = useState(false);
     const { addToolboxSession, setActiveSessionId } = useTestSessions();
@@ -50,6 +50,12 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
 
     // Monitor Server Status
     useEffect(() => {
+        if (!isTauriRuntime()) {
+            setAdbRunning(webUsbAdb.isSupported() && webUsbAdb.hasDevices());
+            return webUsbAdb.subscribe(() => {
+                setAdbRunning(webUsbAdb.isSupported() && webUsbAdb.hasDevices());
+            });
+        }
         const checkStatus = async () => {
             try {
                 const [adbResult, appiumResult] = await Promise.allSettled([
@@ -88,6 +94,7 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
 
     // Load history once
     useEffect(() => {
+        if (!isTauriRuntime()) return;
         const fetchHistory = async () => {
             if (loadingHistory) return;
             setLoadingHistory(true);
@@ -319,48 +326,82 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
             {/* Quick Server Actions Bar */}
             <div className="flex flex-wrap items-center gap-3 bg-surface-variant/10 border border-outline-variant/20 rounded-3xl p-2 px-4 shadow-sm">
                 <div className="flex items-center gap-2 px-2 border-r border-outline-variant/30 mr-2">
-                    <Shield size={16} className="text-primary/60" />
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant/40">{t('home.server_hub.title')}</span>
+                    {isTauriRuntime() ? (
+                        <Shield size={16} className="text-primary/60" />
+                    ) : (
+                        <Globe size={16} className="text-primary/80" />
+                    )}
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant/40">
+                        {isTauriRuntime()
+                            ? t('home.server_hub.title')
+                            : t('home.webusb.hub_title', 'Web Mode • WebUSB ADB')}
+                    </span>
                 </div>
 
-                <div className="flex items-center gap-2">
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={handleRestartADB}
-                        disabled={restartingAdb}
-                        className={`h-9 px-3 rounded-xl gap-2 transition-all ${adbRunning ? 'text-primary' : 'text-on-surface-variant/40'
-                            } ${restartingAdb ? 'opacity-50' : 'hover:bg-primary/10'}`}
-                        leftIcon={<RefreshCw size={14} className={restartingAdb ? 'animate-spin' : ''} />}
-                    >
-                        <span className="text-xs font-semibold">{t('home.server_hub.restart_adb')}</span>
-                        {adbRunning && <div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />}
-                    </Button>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={handleStartAppium}
-                        disabled={restartingAppium || settings.noAppiumForRobot}
-                        className={`h-9 px-3 rounded-xl gap-2 transition-all ${appiumRunning ? 'text-success' : 'text-on-surface-variant/40'
-                            } ${restartingAppium ? 'opacity-50' : 'hover:bg-success/10'}`}
-                        leftIcon={<Gauge size={14} className={restartingAppium ? 'animate-spin' : ''} />}
-                    >
-                        <span className="text-xs font-semibold">{t('home.server_hub.restart_appium')}</span>
-                        {appiumRunning && <div className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />}
-                    </Button>
-                </div>
+                {isTauriRuntime() ? (
+                    <>
+                        <div className="flex items-center gap-2">
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={handleRestartADB}
+                                disabled={restartingAdb}
+                                className={`h-9 px-3 rounded-xl gap-2 transition-all ${adbRunning ? 'text-primary' : 'text-on-surface-variant/40'
+                                    } ${restartingAdb ? 'opacity-50' : 'hover:bg-primary/10'}`}
+                                leftIcon={<RefreshCw size={14} className={restartingAdb ? 'animate-spin' : ''} />}
+                            >
+                                <span className="text-xs font-semibold">{t('home.server_hub.restart_adb')}</span>
+                                {adbRunning && <div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />}
+                            </Button>
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={handleStartAppium}
+                                disabled={restartingAppium || settings.noAppiumForRobot}
+                                className={`h-9 px-3 rounded-xl gap-2 transition-all ${appiumRunning ? 'text-success' : 'text-on-surface-variant/40'
+                                    } ${restartingAppium ? 'opacity-50' : 'hover:bg-success/10'}`}
+                                leftIcon={<Gauge size={14} className={restartingAppium ? 'animate-spin' : ''} />}
+                            >
+                                <span className="text-xs font-semibold">{t('home.server_hub.restart_appium')}</span>
+                                {appiumRunning && <div className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />}
+                            </Button>
+                        </div>
 
-                <div className="ml-auto flex items-center gap-2">
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={handleKillAllTests}
-                        className="h-9 px-3 rounded-xl gap-2 hover:bg-error/10 text-error/80"
-                        leftIcon={<Power size={14} />}
-                    >
-                        <span className="text-xs font-semibold">{t('home.server_hub.kill_all')}</span>
-                    </Button>
-                </div>
+                        <div className="ml-auto flex items-center gap-2">
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={handleKillAllTests}
+                                className="h-9 px-3 rounded-xl gap-2 hover:bg-error/10 text-error/80"
+                                leftIcon={<Power size={14} />}
+                            >
+                                <span className="text-xs font-semibold">{t('home.server_hub.kill_all')}</span>
+                            </Button>
+                        </div>
+                    </>
+                ) : (
+                    <div className="flex flex-wrap items-center gap-3 flex-1">
+                        <span className={`inline-flex items-center gap-2 text-xs font-medium px-3 py-1 rounded-xl ${webUsbSupported ? 'bg-primary/10 text-primary' : 'bg-warning-container/40 text-on-surface-variant'}`}>
+                            <span className={`w-2 h-2 rounded-full ${adbRunning ? 'bg-success animate-pulse' : webUsbSupported ? 'bg-primary' : 'bg-warning'}`} />
+                            {adbRunning
+                                ? t('home.webusb.status_connected', 'WebUSB ADB Connected')
+                                : webUsbSupported
+                                    ? t('home.webusb.status_ready', 'WebUSB Ready (Chrome / Edge)')
+                                    : t('home.webusb.status_unsupported', 'WebUSB requires Chrome or Edge over HTTPS')}
+                        </span>
+                        {webUsbSupported && (
+                            <Button
+                                variant="primary"
+                                size="sm"
+                                onClick={() => void connectWebUsbDevice()}
+                                className="h-9 px-3 rounded-xl gap-2 ml-auto"
+                                leftIcon={<Usb size={14} />}
+                            >
+                                <span className="text-xs font-semibold">{t('home.webusb.connect_button', 'Connect USB Device')}</span>
+                            </Button>
+                        )}
+                    </div>
+                )}
             </div>
             {/* Devices Section */}
             <section className="flex flex-col gap-6">
@@ -404,17 +445,33 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
                         <div className="w-20 h-20 rounded-full bg-on-surface/5 flex items-center justify-center text-on-surface-variant/20">
                             <Smartphone size={40} />
                         </div>
-                        <div className="max-w-xs">
+                        <div className="max-w-md">
                             <h3 className="text-lg font-bold text-on-surface/70">{t('home.no_devices')}</h3>
-                            <p className="text-sm text-on-surface-variant/50 mt-1">{t('home.no_devices_desc')}</p>
+                            <p className="text-sm text-on-surface-variant/50 mt-1">
+                                {isTauriRuntime()
+                                    ? t('home.no_devices_desc')
+                                    : t('home.webusb.empty_desc', 'Connect an Android device via USB directly in your browser using WebUSB. If local ADB is running, run "adb kill-server" first.')}
+                            </p>
                         </div>
-                        <Button
-                            variant="secondary"
-                            onClick={() => loadDevices()}
-                            className="mt-2 rounded-2xl px-6"
-                        >
-                            {t('common.try_again')}
-                        </Button>
+                        <div className="flex flex-wrap items-center justify-center gap-3 mt-2">
+                            {!isTauriRuntime() && webUsbSupported && (
+                                <Button
+                                    variant="primary"
+                                    onClick={() => void connectWebUsbDevice()}
+                                    className="rounded-2xl px-6"
+                                    leftIcon={<Usb size={16} />}
+                                >
+                                    {t('home.webusb.connect_button', 'Connect USB Device')}
+                                </Button>
+                            )}
+                            <Button
+                                variant="secondary"
+                                onClick={() => loadDevices()}
+                                className="rounded-2xl px-6"
+                            >
+                                {t('common.try_again')}
+                            </Button>
+                        </div>
                     </motion.div>
                 ) : (
                     <div className="grid grid-cols-1 md:grid-cols-1 xl:grid-cols-2 gap-6">

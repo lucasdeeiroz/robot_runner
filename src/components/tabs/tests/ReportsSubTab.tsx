@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '@/lib/transport';
 import {
     FileText, Trash2, Eye, ExternalLink, RefreshCw,
     FolderOpen, Clock, CheckCircle2, ShieldCheck, Sparkles,
@@ -71,7 +71,7 @@ export function ReportsSubTab() {
         return unsubscribe;
     }, []);
 
-    // Fetch published reports from <app_root>/reports
+    // Fetch published reports from <app_root>/reports (or browser storage in Web Mode)
     const fetchPublishedReports = useCallback(async () => {
         setIsLoadingPublished(true);
         try {

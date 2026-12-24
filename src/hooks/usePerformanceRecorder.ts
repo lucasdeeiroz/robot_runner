@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/transport";
 import { feedback } from "@/lib/feedback";
 import { useFileSave } from "./useFileSave";
 import { useSettings } from "@/lib/settings";
@@ -143,7 +143,7 @@ export function usePerformanceRecorder(
             });
 
             // Listen to stream
-            import('@tauri-apps/api/event').then(({ listen }) => {
+            import('@/lib/transport').then(({ listen }) => {
                 listen<{ device: string, stats: DeviceStats }>('device-performance', (event) => {
                     if (event.payload.device === selectedDevice && isSubscribed) {
                         const data = event.payload.stats;

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { listen } from '@tauri-apps/api/event';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke, isTauri } from '@tauri-apps/api/core';
 import { useSettings } from './settings';
 import { v4 as uuidv4 } from 'uuid';
 import { feedback } from './feedback';
@@ -77,6 +77,7 @@ export function TestSessionProvider({ children }: { children: React.ReactNode })
 
     // Periodic Appium Status Check
     useEffect(() => {
+        if (!isTauri()) return;
         const checkAppium = async () => {
             try {
                 const status = await invoke<{ running: boolean }>('get_appium_status', {
@@ -95,6 +96,7 @@ export function TestSessionProvider({ children }: { children: React.ReactNode })
         return () => clearInterval(interval);
     }, [settings.appiumHost, settings.appiumPort, isTestRunning]);
     useEffect(() => {
+        if (!isTauri()) return;
         const unlistenOutputPromise = listen<TestOutputPayload>('test-output', (event) => {
             const { run_id, message } = event.payload;
             setSessions(prev => prev.map(s => {

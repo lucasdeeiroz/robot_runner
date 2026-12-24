@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/transport";
 import { useSettings } from "@/lib/settings";
 import { feedback } from "@/lib/feedback";
 
@@ -262,7 +262,7 @@ export function useLogcatStopwatch(selectedDevice: string, selectedPackage: stri
         let isSubscribed = true;
 
         if (isStopwatchRunning && keywords.length > 0 && selectedDevice) {
-            import('@tauri-apps/api/event').then(({ listen }) => {
+            import('@/lib/transport').then(({ listen }) => {
                 listen<{ device: string, session_id: string, lines: string[] }>('logcat-data', (event) => {
                     if (event.payload.device === selectedDevice && event.payload.session_id === "stopwatch_tab" && isSubscribed) {
                         const lines = event.payload.lines;

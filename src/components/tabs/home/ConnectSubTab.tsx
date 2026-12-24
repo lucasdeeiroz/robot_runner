@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/transport";
 import { Wifi, Link, Unplug, Globe, Copy, KeyRound } from "lucide-react";
 import clsx from "clsx";
 import { useSettings, isToolGroupUnavailable } from "@/lib/settings";

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useSettings } from "@/lib/settings";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/atoms/Button";
@@ -40,7 +40,7 @@ export function EnvironmentManager() {
     }, [logs]);
 
     useEffect(() => {
-        if (loading || !settings.paths.automationRoot) return;
+        if (!isTauri() || loading || !settings.paths.automationRoot) return;
 
         const checkEnv = async () => {
             console.log("[EnvManager] Checking environment for path:", settings.paths.automationRoot);
@@ -65,6 +65,7 @@ export function EnvironmentManager() {
     }, [settings.paths.automationRoot, loading]);
 
     useEffect(() => {
+        if (!isTauri()) return;
         const unlisten = listen<EnvInstallEvent>("env-install-log", (event) => {
             setLogs(prev => [...prev, event.payload]);
         });

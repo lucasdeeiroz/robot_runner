@@ -1,7 +1,7 @@
 import { LazyStore } from '@tauri-apps/plugin-store';
 import { useState, useEffect, useRef, createContext, useContext, ReactNode } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke, isTauriRuntime, webUsbAdb } from './transport';
 import { feedback } from './feedback';
 import { checkForUpdates, UpdateInfo } from './updater';
 import { getRemoteString } from './remoteConfig';
@@ -664,13 +664,15 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
                 if (portableJson) {
                     const parsed = JSON.parse(portableJson);
                     saved = parsed.app_config || parsed;
-                    console.info("[Settings] Loaded portable settings.json.");
+                    console.info("[Settings] Loaded portable/web settings.");
                 }
             } catch (err) {
-                console.warn("[Settings] Portable settings check error:", err);
+                if (isTauriRuntime()) {
+                    console.warn("[Settings] Portable settings check error:", err);
+                }
             }
 
-            if (!saved) {
+            if (!saved && isTauriRuntime()) {
                 saved = await store.get<SettingsStoreData>('app_config') ?? null;
             }
             clearTimeout(safetyTimer);
@@ -741,10 +743,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
                     saveStore(newStoreData);
                 }
 
-                // Initial sync
+                // Initial sync (Desktop Tauri only)
                 const activeId = decryptedSaved.activeProfileId;
                 const paths = decryptedSaved.profiles[activeId]?.settings?.paths;
-                if (paths) {
+                if (paths && isTauriRuntime()) {
                     const sanitizedPaths = sanitizeWorkspacePaths(Object.values(paths));
                     if (sanitizedPaths.length > 0) {
                         invoke('sync_workspace_permissions', { paths: sanitizedPaths }).catch(console.error);
@@ -753,7 +755,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
             }
 
         } catch (e) {
-            feedback.toast.error("settings.load_error", e);
+            if (isTauriRuntime()) {
+                feedback.toast.error("settings.load_error", e);
+            }
         } finally {
             clearTimeout(safetyTimer);
             setHasHydrated(true);
@@ -762,6 +766,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     };
 
     const syncWorkspaces = (paths: Record<string, string>) => {
+        if (!isTauriRuntime()) return;
         const sanitizedPaths = sanitizeWorkspacePaths(Object.values(paths));
         if (sanitizedPaths.length === 0) return;
         invoke('sync_workspace_permissions', { paths: sanitizedPaths })
@@ -773,12 +778,14 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
             const encryptedData = await processStoreDataSecrets(data, 'encrypt');
             const jsonStr = JSON.stringify({ app_config: encryptedData }, null, 2);
             const wasPortable = await invoke<boolean>('save_portable_settings', { content: jsonStr });
-            if (!wasPortable) {
+            if (!wasPortable && isTauriRuntime()) {
                 await store.set('app_config', encryptedData);
                 await store.save();
             }
         } catch (e) {
-            feedback.toast.error("settings.save_error", e);
+            if (isTauriRuntime()) {
+                feedback.toast.error("settings.save_error", e);
+            }
         }
     };
 
@@ -1003,6 +1010,25 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
      */
     const checkSystemVersions = async (forceUsageMode?: UsageMode, forceFramework?: Framework, useCache: boolean = false, forceNgrok?: boolean) => {
         const runId = ++checkRunIdRef.current;
+        if (!isTauriRuntime()) {
+            const webVersions = createBaseVersions();
+            webVersions.adb = webUsbAdb.isSupported() ? 'WebUSB ADB (Tango 2.6)' : 'WebUSB Unavailable';
+            setSystemVersions(webVersions);
+            setSystemCheckStatus({
+                loading: false,
+                complete: true,
+                missingCritical: [],
+                missingAppium: [],
+                missingTesting: [],
+                missingMirroring: [],
+                missingTunnelling: [],
+                pendingGroups: [],
+                revalidating: false,
+                checkedTools: 1,
+                totalTools: 1,
+            });
+            return;
+        }
         const mode = forceUsageMode || activeProfile.settings.usageMode;
         const framework: Framework = forceFramework || activeProfile.settings.automationFramework || 'robot';
         // forceNgrok avoids reading a stale isNgrokEnabled right after enableNgrok()

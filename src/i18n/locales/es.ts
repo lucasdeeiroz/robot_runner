@@ -128,6 +128,7 @@ export const es = {
             welcome_title: "Robot Runner AI",
             welcome_desc: "¡Hola, soy Rai! Puedo ayudarte a analizar logs, ejecutar pruebas o navegar por la aplicación.",
             placeholder: "Pregunta cualquier cosa...",
+            send: "Enviar mensaje",
             thinking: "Pensando...",
             action_proposed: "Acción Propuesta",
             confirm_execute: "Confirmar y Ejecutar",
@@ -1705,6 +1706,15 @@ export const es = {
             },
             no_devices: "No se Encontraron Dispositivos",
             no_devices_desc: "Conecte un dispositivo Android por USB o Wi-Fi para comenzar.",
+            webusb: {
+                hub_title: "Modo Web • WebUSB ADB",
+                status_ready: "WebUSB Listo (Chrome / Edge)",
+                status_connected: "WebUSB ADB Conectado",
+                status_unsupported: "WebUSB requiere Chrome o Edge sobre HTTPS",
+                connect_button: "Conectar Dispositivo USB",
+                connected: "Dispositivo Android conectado vía WebUSB ADB",
+                empty_desc: "Conecta un dispositivo Android por USB directamente en tu navegador con WebUSB. Si el ADB local está activo, ejecuta \"adb kill-server\" primero.",
+            },
             no_history: "No se encontró historial de pruebas aún.",
             loading_stats: "Analizando historial de pruebas...",
             device_card: {

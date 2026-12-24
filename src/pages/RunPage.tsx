@@ -37,7 +37,7 @@ export function RunPage({ onNavigate, initialTab }: RunPageProps) {
         if (!containerRef.current) return;
         const observer = new ResizeObserver((entries) => {
             for (const entry of entries) {
-                setIsNarrow(entry.contentRect.width < 660);
+                setIsNarrow(entry.contentRect.width < 820);
             }
         });
         observer.observe(containerRef.current);
