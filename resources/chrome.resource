@@ -7,6 +7,7 @@ Library             AppiumLibrary
 *** Variables ***
 ${APP_URL}                                  https://www.google.com
 ${BROWSER}                                  chrome
+${CHROME_APP_ID}                            com.android.chrome
 
 ${SETTINGS_PAGE_TITLE_LOCATOR}              id=settingsPageTitle
 ${SEARCH_MECHANISM_DROPDOWN_LOCATOR}        id=searchEngineDropdown
@@ -20,7 +21,7 @@ ${DEVICE_NAME}                              ${EMPTY}
 *** Keywords ***
 Open The Chrome App
     [Documentation]    Open the Chrome App.
-    Activate Application    app_id=com.chrome.beta
+    Activate Application    app_id=${CHROME_APP_ID}
     Capture Page Screenshot
     Sleep    10s
 
@@ -31,10 +32,8 @@ End The Test
 
 Close The Chrome App
     [Documentation]    Close the Chrome App.
-    # Run Keyword And Ignore Error
-    # ...    Terminate Application    app_id=com.android.chrome
     Sleep    10s
-    Terminate Application    app_id=com.chrome.beta
+    Terminate Application    app_id=${CHROME_APP_ID}
     Capture Page Screenshot
 
 Install The Chrome App

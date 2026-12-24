@@ -12,7 +12,7 @@ const Slack = ({ size = 18 }: { size?: number }) => (
         <rect width="8" height="8" x="13" y="13" rx="2" />
     </svg>
 );
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useTestSessions } from "@/lib/testSessionStore";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -136,7 +136,7 @@ export function SettingsPage({ onNavigate: _onNavigate }: SettingsPageProps) {
                 feedback.toast.error(t('settings.integrations.jira.connection_failed'));
             }
         } catch (e: any) {
-            feedback.toast.error(t('common.error_occurred') + ': ' + e.message);
+            feedback.toast.error('common.error_occurred', { error: e.message });
         } finally {
             setTestingJira(false);
         }
@@ -153,7 +153,7 @@ export function SettingsPage({ onNavigate: _onNavigate }: SettingsPageProps) {
                 feedback.toast.error(t('settings.integrations.azure.connection_failed'));
             }
         } catch (e: any) {
-            feedback.toast.error(t('common.error_occurred') + ': ' + e.message);
+            feedback.toast.error('common.error_occurred', { error: e.message });
         } finally {
             setTestingAzure(false);
         }
@@ -170,7 +170,7 @@ export function SettingsPage({ onNavigate: _onNavigate }: SettingsPageProps) {
                 feedback.toast.error(t('settings.integrations.testlink.connection_failed'));
             }
         } catch (e: any) {
-            feedback.toast.error(t('common.error_occurred') + ': ' + e.message);
+            feedback.toast.error('common.error_occurred', { error: e.message });
         } finally {
             setTestingTestLink(false);
         }
@@ -198,7 +198,7 @@ export function SettingsPage({ onNavigate: _onNavigate }: SettingsPageProps) {
         const apiKey = provider === 'gemini' ? settings.geminiApiKey : provider === 'claude' ? settings.claudeApiKey : settings.openaiApiKey;
 
         if (!apiKey) {
-            setModelFetchError(t('common.error_occurred', { error: "API Key required" }));
+            setModelFetchError(t('settings.ai.api_key_required', 'API Key required'));
             setShowModelList(true);
             return;
         }
@@ -345,6 +345,8 @@ export function SettingsPage({ onNavigate: _onNavigate }: SettingsPageProps) {
         if (!systemVersions) {
             checkSystemVersions(undefined, undefined, true);
         }
+
+        if (!isTauri()) return;
 
         // Initial status check
         checkAppiumStatus(isTestRunningRef.current);
@@ -2201,8 +2203,7 @@ const parsed = JSON.parse(fileContent);
                                                 </div>
                                             ) : modelFetchError ? (
                                                 <div className="px-3 py-4 text-xs text-error/80 flex flex-col gap-1">
-                                                    <span className="font-medium">{t('common.error_occurred')}</span>
-                                                    <span className="opacity-70">{modelFetchError}</span>
+                                                    <span className="font-medium">{t('common.error_occurred', { error: modelFetchError })}</span>
                                                 </div>
                                             ) : availableModels.length > 0 ? (
                                                 availableModels.map(model => (
@@ -2264,8 +2265,7 @@ const parsed = JSON.parse(fileContent);
                                                 </div>
                                             ) : modelFetchError ? (
                                                 <div className="px-3 py-4 text-xs text-error/80 flex flex-col gap-1">
-                                                    <span className="font-medium">{t('common.error_occurred')}</span>
-                                                    <span className="opacity-70">{modelFetchError}</span>
+                                                    <span className="font-medium">{t('common.error_occurred', { error: modelFetchError })}</span>
                                                 </div>
                                             ) : availableModels.length > 0 ? (
                                                 availableModels.map(model => (
@@ -2326,8 +2326,7 @@ const parsed = JSON.parse(fileContent);
                                                 </div>
                                             ) : modelFetchError ? (
                                                 <div className="px-3 py-4 text-xs text-error/80 flex flex-col gap-1">
-                                                    <span className="font-medium">{t('common.error_occurred')}</span>
-                                                    <span className="opacity-70">{modelFetchError}</span>
+                                                    <span className="font-medium">{t('common.error_occurred', { error: modelFetchError })}</span>
                                                 </div>
                                             ) : availableModels.length > 0 ? (
                                                 availableModels.map(model => (

@@ -866,7 +866,7 @@ export function AiAgentPanel({ onNavigate }: AiAgentPanelProps) {
                             size="icon"
                             onClick={() => handleSend()}
                             disabled={!input.trim() || isLoading}
-                            aria-label={t('ai_agent.send')}
+                            aria-label={t('ai_agent.send', 'Send message')}
                             className="bg-primary text-on-primary hover:brightness-110 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-primary/20"
                         >
                             {isLoading ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}

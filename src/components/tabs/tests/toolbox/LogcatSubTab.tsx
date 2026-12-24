@@ -3,8 +3,7 @@ import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
 import { open } from "@tauri-apps/plugin-dialog";
 import { Play, Square, Eraser, AlignLeft, Package as PackageIcon, FolderSearch, Settings, Search, Columns2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { invoke } from "@tauri-apps/api/core";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { invoke, listen, type UnlistenFn } from "@/lib/transport";
 import { documentDir } from "@tauri-apps/api/path";
 
 import { useSettings } from "@/lib/settings";

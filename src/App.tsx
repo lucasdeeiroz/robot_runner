@@ -14,6 +14,7 @@ import { useSettings } from "./lib/settings";
 import { SystemCheckOverlay } from "./components/organisms/SystemCheckOverlay";
 import { BackgroundToolCheckIndicator } from "./components/molecules/BackgroundToolCheckIndicator";
 import { EnvironmentManager } from "./components/organisms/EnvironmentManager";
+import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Onboarding } from "./components/organisms/Onboarding";
 import "./App.css";
@@ -61,7 +62,11 @@ function AppContent() {
   );
 
   const handleCriticalExit = async () => {
-    await getCurrentWindow().close();
+    if (isTauri()) {
+      await getCurrentWindow().close();
+    } else {
+      setInitialCheckDismissed(true);
+    }
   };
 
   const handleTestingRedirect = () => {

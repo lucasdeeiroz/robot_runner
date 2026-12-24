@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "node --max-http-header-size=32768 ./node_modules/vite/bin/vite.js",
     "build": "tsc && vite build",
+    "build:web": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
     "build:companion": "cd companion && gradlew assembleDebug",
@@ -29,6 +30,9 @@
     "@types/file-saver": "^2.0.7",
     "@types/qrcode.react": "^1.0.5",
     "@types/uuid": "^10.0.0",
+    "@yume-chan/adb": "^2.6.4",
+    "@yume-chan/adb-credential-web": "^2.1.0",
+    "@yume-chan/adb-daemon-webusb": "^2.3.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "docx": "^9.15.3",

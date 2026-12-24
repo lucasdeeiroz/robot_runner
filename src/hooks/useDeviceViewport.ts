@@ -1,6 +1,6 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '@/lib/transport';
 import { XMLParser } from 'fast-xml-parser';
 import { InspectorNode, transformXmlToTree, findNodesAtCoords, transformCompanionTreeToInspectorNode, getXmlToImageScale } from '@/lib/inspectorUtils';
 import { feedback } from '@/lib/feedback';

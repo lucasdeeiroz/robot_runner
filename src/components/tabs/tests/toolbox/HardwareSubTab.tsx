@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '@/lib/transport';
 import { feedback } from '@/lib/feedback';
 import { Button } from '@/components/atoms/Button';
 import { Input } from '@/components/atoms/Input';

@@ -21,7 +21,7 @@ export const TabBar = ({ tabs, activeId, onChange, menus, actions, className, or
             // Default styling matches the "pills" container look
             'bg-surface-variant/30 border border-outline-variant/30 rounded-2xl p-1',
             orientation === 'horizontal'
-                ? 'items-center justify-between pl-2'
+                ? 'items-center justify-between gap-2 pl-2'
                 : 'flex-col h-full gap-4 justify-between pt-2',
             className
         )}>
@@ -42,7 +42,7 @@ export const TabBar = ({ tabs, activeId, onChange, menus, actions, className, or
             {(menus || actions) && (
                 <div className={twMerge(
                     "flex gap-3",
-                    orientation === 'horizontal' ? "items-center px-2" : "flex-col w-full"
+                    orientation === 'horizontal' ? "items-center px-2 shrink-0" : "flex-col w-full"
                 )}>
                     {menus && (
                         <div className={twMerge(

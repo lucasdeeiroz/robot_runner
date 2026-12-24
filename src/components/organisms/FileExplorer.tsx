@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Folder, File as FileIcon, ChevronRight, CornerLeftUp, FileText, FileCode, FolderSearch, Settings, RefreshCw, ArrowDownToLine, CirclePlus, CircleMinus, GitCommitVertical, CloudUpload } from "lucide-react";
 import { ExpressiveLoading } from "@/components/atoms/ExpressiveLoading";
@@ -245,6 +245,11 @@ export function FileExplorer({
     }, [initialPath]);
 
     const loadDirectory = async (path: string) => {
+        if (!isTauri()) {
+            setEntries([]);
+            setLoading(false);
+            return;
+        }
         setLoading(true);
         setError(null);
         setSelectedEntry(null); // Reset selection on nav

@@ -153,101 +153,102 @@ fun LogcatSubTab() {
             }
         }
 
-        // Search & Filter Bar
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            placeholder = { Text(text = stringResource(id = R.string.search_logcat_placeholder), fontSize = 13.sp) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 8.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                unfocusedTextColor = MaterialTheme.colorScheme.onSurface
-            ),
-            shape = RoundedCornerShape(10.dp),
-            singleLine = true
-        )
-
-        // Level Filter Chips & Control Buttons
+        // Search & Control Buttons Bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text(text = stringResource(id = R.string.search_logcat_placeholder), fontSize = 13.sp) },
+                modifier = Modifier.weight(1f),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                ),
+                shape = RoundedCornerShape(10.dp),
+                singleLine = true
+            )
+
+            IconButton(
+                onClick = {
+                    if (isStreaming) {
+                        LogcatStreamer.stopStreaming()
+                        isStreaming = false
+                    } else {
+                        LogcatStreamer.startStreaming()
+                        isStreaming = true
+                    }
+                },
+                modifier = Modifier.size(40.dp)
+            ) {
+                Icon(
+                    imageVector = if (isStreaming) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                    contentDescription = stringResource(id = R.string.desc_start_stop_logcat),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            IconButton(
+                onClick = { LogcatStreamer.clearLogs() },
+                modifier = Modifier.size(40.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Delete,
+                    contentDescription = stringResource(id = R.string.desc_clear_logcat),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            IconButton(
+                onClick = { showExportDialog = true },
+                modifier = Modifier.size(40.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Save,
+                    contentDescription = stringResource(id = R.string.desc_save_logcat),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+
+        // Level Filter Chips (dedicated full-width row so all chips stay unclipped)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp)
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                FilterChip(
-                    selected = selectedLevel == LogLevel.VERBOSE,
-                    onClick = { selectedLevel = LogLevel.VERBOSE },
-                    label = { Text(text = stringResource(id = R.string.log_level_all), fontSize = 10.sp) }
-                )
-                FilterChip(
-                    selected = selectedLevel == LogLevel.INFO,
-                    onClick = { selectedLevel = LogLevel.INFO },
-                    label = { Text(text = stringResource(id = R.string.log_level_info), fontSize = 10.sp) }
-                )
-                FilterChip(
-                    selected = selectedLevel == LogLevel.WARN,
-                    onClick = { selectedLevel = LogLevel.WARN },
-                    label = { Text(text = stringResource(id = R.string.log_level_warn), fontSize = 10.sp) }
-                )
-                FilterChip(
-                    selected = selectedLevel == LogLevel.ERROR,
-                    onClick = { selectedLevel = LogLevel.ERROR },
-                    label = { Text(text = stringResource(id = R.string.log_level_err), fontSize = 10.sp) }
-                )
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                IconButton(
-                    onClick = {
-                        if (isStreaming) {
-                            LogcatStreamer.stopStreaming()
-                            isStreaming = false
-                        } else {
-                            LogcatStreamer.startStreaming()
-                            isStreaming = true
-                        }
-                    }
-                ) {
-                    Icon(
-                        imageVector = if (isStreaming) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
-                        contentDescription = stringResource(id = R.string.desc_start_stop_logcat),
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-
-                IconButton(
-                    onClick = { LogcatStreamer.clearLogs() }
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Delete,
-                        contentDescription = stringResource(id = R.string.desc_clear_logcat),
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-
-                IconButton(
-                    onClick = { showExportDialog = true }
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Save,
-                        contentDescription = stringResource(id = R.string.desc_save_logcat),
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-                
-
-            }
+            FilterChip(
+                selected = selectedLevel == LogLevel.VERBOSE,
+                onClick = { selectedLevel = LogLevel.VERBOSE },
+                label = { Text(text = stringResource(id = R.string.log_level_all), fontSize = 11.sp, maxLines = 1) }
+            )
+            FilterChip(
+                selected = selectedLevel == LogLevel.INFO,
+                onClick = { selectedLevel = LogLevel.INFO },
+                label = { Text(text = stringResource(id = R.string.log_level_info), fontSize = 11.sp, maxLines = 1) }
+            )
+            FilterChip(
+                selected = selectedLevel == LogLevel.WARN,
+                onClick = { selectedLevel = LogLevel.WARN },
+                label = { Text(text = stringResource(id = R.string.log_level_warn), fontSize = 11.sp, maxLines = 1) }
+            )
+            FilterChip(
+                selected = selectedLevel == LogLevel.ERROR,
+                onClick = { selectedLevel = LogLevel.ERROR },
+                label = { Text(text = stringResource(id = R.string.log_level_err), fontSize = 11.sp, maxLines = 1) }
+            )
         }
 
         // Log Entries Stream List

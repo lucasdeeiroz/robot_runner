@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Check, Scan, Home, ArrowLeft, Rows, X, Search, Pencil, Copy, ChevronDown, ChevronUp, Videotape, Download, RefreshCw } from 'lucide-react';
 import clsx from 'clsx';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '@/lib/transport';
 import { useTranslation } from 'react-i18next';
 import { InspectorNode, generateXPath, findNodesByLocator, generateUiSelector } from '@/lib/inspectorUtils';
 import { feedback } from "@/lib/feedback";
@@ -88,7 +88,7 @@ export function InspectorSubTab({ selectedDevice, isActive, isTestRunning = fals
             });
 
             if (filePath) {
-                const { invoke } = await import('@tauri-apps/api/core');
+                const { invoke } = await import('@/lib/transport');
                 await invoke('fs_write_text_file', { path: filePath, content: xmlDump });
                 feedback.toast.success(t('inspector.export_xml_success'));
             }

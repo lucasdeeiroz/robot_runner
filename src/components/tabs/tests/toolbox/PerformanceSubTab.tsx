@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/transport";
 import { open } from "@tauri-apps/plugin-dialog";
 import { AlertTriangle, Activity, Cpu, Battery, CircuitBoard, Play, Square, Package as PackageIcon, Eye, EyeOff, RefreshCw, Zap, FolderSearch, Settings, ListTree, ChevronUp, ChevronDown, ChevronRight, Columns2 } from "lucide-react";
 import clsx from "clsx";
