@@ -24,6 +24,7 @@ import { useTranslation } from "react-i18next";
 import { feedback } from "@/lib/feedback";
 import { TOOL_LINKS } from "@/lib/tools";
 import { getAvailableModels as getGeminiModels } from "@/lib/dashboard/gemini";
+import { DEFAULT_GEMINI_FALLBACK_MODELS, DEFAULT_GEMINI_MODEL, formatGeminiModelDisplayName } from "@/lib/dashboard/geminiCatalog";
 import { getAvailableModels as getClaudeModels } from "@/lib/dashboard/claude";
 import { getAvailableModels as getOpenAIModels } from "@/lib/dashboard/openai";
 import { migrateScreenMaps } from "@/lib/dashboard/mapperPersistence";
@@ -100,7 +101,7 @@ export function SettingsPage({ onNavigate: _onNavigate }: SettingsPageProps) {
     // AI Model Fetching State
     const [isFetchingModels, setIsFetchingModels] = useState(false);
     const [modelFetchError, setModelFetchError] = useState<string | null>(null);
-    const [availableModels, setAvailableModels] = useState<string[]>(['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash', 'gemini-2.0-pro']);
+    const [availableModels, setAvailableModels] = useState<string[]>([...DEFAULT_GEMINI_FALLBACK_MODELS]);
     const [showModelList, setShowModelList] = useState(false);
 
     const [isRestartingADB, setIsRestartingADB] = useState(false);
@@ -2183,13 +2184,13 @@ const parsed = JSON.parse(fileContent);
                                     <Input
                                         label={t('settings.ai.model')}
                                         type="text"
-                                        value={settings.geminiModel || 'gemini-1.5-flash'}
+                                        value={settings.geminiModel || DEFAULT_GEMINI_MODEL}
                                         onChange={(e) => updateSetting('geminiModel', e.target.value)}
                                         onFocus={() => {
                                             handleFetchModels();
                                         }}
                                         onBlur={() => setTimeout(() => setShowModelList(false), 200)}
-                                        placeholder="e.g. gemini-1.5-flash"
+                                        placeholder={`e.g. ${DEFAULT_GEMINI_MODEL}`}
                                     />
                                     {showModelList && settings.aiProvider === 'gemini' && (
                                         <div className="absolute z-10 w-full mt-1 bg-surface border border-outline-variant/30 rounded-2xl shadow-lg max-h-48 overflow-auto custom-scrollbar">
@@ -2209,11 +2210,12 @@ const parsed = JSON.parse(fileContent);
                                                         variant="unstyled"
                                                         key={model}
                                                         type="button"
-                                                        className="justify-start w-full text-left px-3 py-2 text-sm text-on-surface/80 hover:bg-primary/10 hover:text-primary transition-colors border-b border-outline-variant/5 last:border-0"
+                                                        className="justify-between w-full text-left px-3 py-2 text-sm text-on-surface/80 hover:bg-primary/10 hover:text-primary transition-colors border-b border-outline-variant/5 last:border-0"
                                                         onMouseDown={() => { updateSetting('geminiModel', model); setShowModelList(false); }}
                                                         onClick={() => { updateSetting('geminiModel', model); setShowModelList(false); }}
                                                     >
-                                                        {model}
+                                                        <span>{formatGeminiModelDisplayName(model)}</span>
+                                                        <span className="text-[10px] opacity-60 font-mono">{model}</span>
                                                     </Button>
                                                 ))
                                             ) : (
