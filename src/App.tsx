@@ -14,6 +14,7 @@ import { useSettings } from "./lib/settings";
 import { SystemCheckOverlay } from "./components/organisms/SystemCheckOverlay";
 import { BackgroundToolCheckIndicator } from "./components/molecules/BackgroundToolCheckIndicator";
 import { EnvironmentManager } from "./components/organisms/EnvironmentManager";
+import { WebMirrorModal } from "./components/organisms/WebMirrorModal";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Onboarding } from "./components/organisms/Onboarding";
@@ -379,6 +380,7 @@ function AppContent() {
             </div>
           </Layout>
           {settings.usageMode && <BackgroundToolCheckIndicator status={systemCheckStatus} />}
+          <WebMirrorModal />
           <Toaster richColors position="bottom-right" theme={settings.theme === 'dark' ? 'dark' : 'light'} />
         </SelectionProvider>
       </DeviceProvider>

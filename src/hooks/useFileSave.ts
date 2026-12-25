@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { save } from '@tauri-apps/plugin-dialog';
 import { join, dirname, documentDir } from '@tauri-apps/api/path';
+import { isTauriRuntime } from '@/lib/transport';
 import { AppSettings, useSettings } from '@/lib/settings';
 import { feedback } from '@/lib/feedback';
 import { useTranslation } from 'react-i18next';
@@ -35,6 +36,12 @@ export function useFileSave({ fileType, extensions, defaultNamePrefix, settingPa
         setIsSaving(true);
         try {
             const filename = generateFilename();
+            if (!isTauriRuntime()) {
+                await actionCallback(filename);
+                setLastSavedPath(filename);
+                feedback.toast.success(successMessageKey);
+                return filename;
+            }
             let filePath: string | null = null;
 
             // 1. Check Auto-Save Path

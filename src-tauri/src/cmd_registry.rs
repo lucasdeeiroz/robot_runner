@@ -181,7 +181,10 @@ macro_rules! generate_robot_runner_handler {
             crate::spec_runner::find_spec_directories,
             crate::spec_runner::read_spec_file,
             crate::spec_runner::write_spec_file,
-            crate::spec_runner::save_spec_evidence_screenshot
+            crate::spec_runner::save_spec_evidence_screenshot,
+            crate::bridge::start_local_bridge,
+            crate::bridge::stop_local_bridge,
+            crate::bridge::get_local_bridge_status
         ]
     };
 }

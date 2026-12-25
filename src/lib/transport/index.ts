@@ -1,10 +1,11 @@
 import { invoke as tauriInvoke, isTauri } from "@tauri-apps/api/core";
 import { listen as tauriListen } from "@tauri-apps/api/event";
 import { listenWebEvent, type TransportEvent, type UnlistenFn } from "./eventBus";
+import { localBridge } from "./localBridge";
 import { invokeWebCommand } from "./webCommands";
 import { webUsbAdb } from "./webUsbAdb";
 
-export type TransportMode = "tauri" | "webusb" | "web-readonly";
+export type TransportMode = "tauri" | "bridge" | "webusb" | "web-readonly";
 
 export function isTauriRuntime(): boolean {
     return isTauri();
@@ -16,13 +17,30 @@ export function isWebMode(): boolean {
 
 export function getTransportMode(): TransportMode {
     if (isTauri()) return "tauri";
+    if (localBridge.isConnected()) return "bridge";
     return webUsbAdb.isSupported() ? "webusb" : "web-readonly";
 }
 
+// Browser-local storage commands that should remain local to the web browser even when Bridge is active
+const WEB_LOCAL_STORAGE_COMMANDS = new Set([
+    "get_portable_settings",
+    "save_portable_settings",
+    "encrypt_secret",
+    "decrypt_secret",
+    "fs_exists",
+    "fs_mkdir",
+    "fs_write_text_file",
+    "fs_read_text_file",
+    "fs_remove_file",
+    "fs_read_dir_names",
+    "save_file",
+]);
+
 /**
- * Hybrid command invoker.
- * - On Desktop (installable/portable Tauri): delegates directly to Tauri IPC with zero overhead.
- * - On Web Browser: routes ADB & persistence commands through WebUSB ADB + browser storage.
+ * Hybrid command invoker (3-tier adapter):
+ * 1. Desktop (installable/portable Tauri): direct Tauri IPC pass-through (zero overhead).
+ * 2. Web + Local Bridge: authenticated loopback HTTP/SSE bridge to local Rust backend (100% parity).
+ * 3. Web + WebUSB ADB: direct browser WebUSB ADB + Companion socket + localStorage (zero install).
  */
 export async function invoke<T = unknown>(
     cmd: string,
@@ -31,13 +49,24 @@ export async function invoke<T = unknown>(
     if (isTauri()) {
         return tauriInvoke<T>(cmd, args);
     }
+    if (localBridge.isConnected() && !WEB_LOCAL_STORAGE_COMMANDS.has(cmd)) {
+        try {
+            return await localBridge.invoke<T>(cmd, args);
+        } catch (err) {
+            // Fall back to WebUSB only if the bridge explicitly reports an unmapped command
+            const msg = err instanceof Error ? err.message : String(err);
+            if (!msg.includes("is not mapped yet")) {
+                throw err;
+            }
+        }
+    }
     return invokeWebCommand<T>(cmd, args);
 }
 
 /**
  * Hybrid event listener.
  * - On Desktop (Tauri): delegates directly to Tauri's event system.
- * - On Web Browser: subscribes to the local WebUSB streaming event bus.
+ * - On Web Browser: subscribes to the shared event bus (fed by both Local Bridge SSE and WebUSB streams).
  */
 export async function listen<T = unknown>(
     event: string,
@@ -51,6 +80,8 @@ export async function listen<T = unknown>(
     return listenWebEvent<T>(event, handler);
 }
 
-export { webUsbAdb };
+export { webUsbAdb, localBridge };
+export { DEFAULT_LOCAL_BRIDGE_URL } from "./localBridge";
+export type { LocalBridgeConfig, LocalBridgeState } from "./localBridge";
 export { emitWebEvent } from "./eventBus";
 export type { TransportEvent, UnlistenFn } from "./eventBus";

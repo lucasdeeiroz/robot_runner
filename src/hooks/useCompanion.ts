@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke, isTauriRuntime } from '@/lib/transport';
 import { version } from '@tauri-apps/plugin-os';
 import { readFile } from '@tauri-apps/plugin-fs';
 import packageJson from '../../package.json';
@@ -442,7 +442,7 @@ export function useCompanion(selectedDevice: string | null) {
             const payload = {
                 hostname: hostData.hostname,
                 os_name: hostData.os_name,
-                os_version: version(),
+                os_version: isTauriRuntime() ? version() : navigator.userAgent,
                 appVersion: packageJson.version,
                 user_name: user?.displayName || user?.email || 'Unknown User'
             };

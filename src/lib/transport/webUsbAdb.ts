@@ -196,6 +196,11 @@ class WebUsbAdbManager {
         return entry.adb;
     }
 
+    async createSocket(serial: string, service: string) {
+        const adb = this.requireAdb(serial);
+        return adb.createSocket(service);
+    }
+
     async shellText(serial: string, command: string): Promise<string> {
         const adb = this.requireAdb(serial);
         const shellProtocol = adb.subprocess.shellProtocol;
@@ -312,7 +317,16 @@ class WebUsbAdbManager {
         throw new Error("WebUSB screencap returned invalid PNG data.");
     }
 
-    async installApkFile(serial: string, file: File): Promise<string> {
+    async installApkFile(
+        serial: string,
+        file: File,
+        options?: {
+            downgrade?: boolean;
+            grantPermissions?: boolean;
+            allowTest?: boolean;
+            installSdcard?: boolean;
+        }
+    ): Promise<string> {
         const adb = this.requireAdb(serial);
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_") || "app.apk";
         const remotePath = `/data/local/tmp/rr_web_${Date.now()}_${safeName}`;
@@ -336,9 +350,19 @@ class WebUsbAdbManager {
             await sync.dispose();
         }
 
+        const flags: string[] = ["-r"];
+        if (options?.downgrade) flags.push("-d");
+        if (options?.grantPermissions) flags.push("-g");
+        if (options?.allowTest) flags.push("-t");
+        if (options?.installSdcard) flags.push("-s");
+
         try {
-            const result = await this.shellText(serial, `pm install -r "${remotePath}"`);
-            return result.trim();
+            const result = await this.shellText(serial, `pm install ${flags.join(" ")} "${remotePath}"`);
+            const trimmed = result.trim();
+            if (trimmed.includes("Failure")) {
+                throw new Error(trimmed);
+            }
+            return trimmed;
         } finally {
             await this.shellText(serial, `rm -f "${remotePath}"`).catch(() => undefined);
         }

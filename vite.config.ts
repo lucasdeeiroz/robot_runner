@@ -11,7 +11,7 @@ const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
 export default defineConfig(async () => ({
-  base: process.env.VITE_BASE_PATH || "/",
+  base: process.env.VITE_BASE_PATH?.trim() || "/",
   plugins: [react()],
   resolve: {
     alias: {
