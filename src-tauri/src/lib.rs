@@ -28,6 +28,7 @@ use tauri::Manager;
 
 mod cmd_registry;
 mod files;
+mod bridge;
 
 #[tauri::command]
 fn greet(name: &str) -> String {
@@ -81,8 +82,30 @@ pub fn run() {
         .manage(adb::dmesg::DmesgState(Mutex::new(HashMap::new())))
         .manage(adb::stats::PerformanceState(Mutex::new(HashMap::new())))
         .manage(system::WakelockState(std::sync::Mutex::new(None)))
+        .manage(bridge::BridgeState::default())
         .setup(|app| {
             monitor::start_heartbeat_monitor(app.handle().clone());
+
+            // Opt-in Local Bridge mode via CLI flag (`--bridge [--bridge-port <port>] [--bridge-token <tok>]`)
+            let args: Vec<String> = std::env::args().collect();
+            if args.iter().any(|a| a == "--bridge") {
+                let port = args
+                    .windows(2)
+                    .find(|w| w[0] == "--bridge-port")
+                    .and_then(|w| w[1].parse::<u16>().ok());
+                let token = args
+                    .windows(2)
+                    .find(|w| w[0] == "--bridge-token")
+                    .map(|w| w[1].clone());
+                let handle = app.handle().clone();
+                let bridge_state = app.state::<bridge::BridgeState>().0.clone();
+                tauri::async_runtime::spawn(async move {
+                    if let Err(e) = bridge::start_bridge_internal(handle, bridge_state, port, token).await {
+                        eprintln!("[LocalBridge] Failed to start on --bridge flag: {}", e);
+                    }
+                });
+            }
+
             Ok(())
         })
         .invoke_handler(generate_robot_runner_handler![])
@@ -100,6 +123,8 @@ pub fn run() {
                 ngrok::shutdown_ngrok(&ngrok_state);
                 let runner_state = app_handle.state::<runner::TestState>();
                 runner::shutdown_all_tests(&runner_state);
+                let bridge_state = app_handle.state::<bridge::BridgeState>();
+                bridge::shutdown_bridge(app_handle, &bridge_state.0);
             }
             _ => {}
         });

@@ -1,6 +1,17 @@
 import type { Device } from "@/lib/types";
 import { emitWebEvent } from "./eventBus";
 import { webUsbAdb, type WebUsbStreamHandle } from "./webUsbAdb";
+import {
+    COMPANION_REMOTE_PORT,
+    checkCompanionInstalledWeb,
+    companionRequestTextWeb,
+    enableCompanionAccessibilityWeb,
+    fetchCompanionScreenshotWeb,
+    grantCompanionPermissionsWeb,
+    launchCompanionAppWeb,
+    startCompanionServerWeb,
+    stopCompanionServerWeb,
+} from "./webCompanion";
 
 interface LogcatSession {
     device: string;
@@ -20,6 +31,7 @@ interface DmesgSession {
 const logcatSessions = new Map<string, LogcatSession>();
 const dmesgSessions = new Map<string, DmesgSession>();
 const activeShellCommands = new Map<string, WebUsbStreamHandle>();
+const screenRecordingStreams = new Map<string, WebUsbStreamHandle>();
 const performanceIntervals = new Map<string, ReturnType<typeof setInterval>>();
 
 const WEB_SETTINGS_KEY = "robot_runner_web_settings_v1";
@@ -263,7 +275,6 @@ const DESKTOP_ONLY_COMMANDS = new Set([
     "stop_appium_server",
     "open_appium_log_terminal",
     "start_appium_in_terminal",
-    "open_scrcpy",
     "start_ngrok",
     "stop_ngrok",
     "adb_connect",
@@ -631,6 +642,40 @@ export async function invokeWebCommand<T>(
         // ---- Packages / Apps ----
         case "get_installed_packages": {
             const device = getStringArg(args, "device");
+            // 1. Try Companion Hybrid Bridge over WebUSB TCP socket first (<20ms + icons & labels)
+            try {
+                const rawJson = await companionRequestTextWeb(device, "GET", "/apps", undefined, 8000);
+                const parsed = JSON.parse(rawJson) as {
+                    status?: string;
+                    apps?: Array<{
+                        name?: string;
+                        label?: string | null;
+                        path?: string;
+                        version?: string;
+                        is_system?: boolean;
+                        is_disabled?: boolean;
+                        icon?: string | null;
+                    }>;
+                };
+                if (parsed.status === "ok" && Array.isArray(parsed.apps) && parsed.apps.length > 0) {
+                    const companionApps = parsed.apps
+                        .filter((a) => Boolean(a.name))
+                        .map((a) => ({
+                            name: a.name || "",
+                            label: a.label ?? null,
+                            path: a.path || "",
+                            version: a.version || "",
+                            is_system: Boolean(a.is_system),
+                            is_disabled: Boolean(a.is_disabled),
+                            icon: a.icon ?? null,
+                        }))
+                        .sort((a, b) => (a.label || a.name).localeCompare(b.label || b.name));
+                    return companionApps as T;
+                }
+            } catch {
+                // Fallback to standard ADB pm list packages
+            }
+
             const raw = await webUsbAdb.shellText(
                 device,
                 "pm list packages -f; echo '---SEP---'; pm list packages -d"
@@ -737,6 +782,78 @@ export async function invokeWebCommand<T>(
             );
             const match = raw.match(/versionName=([^\s]+)/);
             return (match ? match[1] : "Unknown") as T;
+        }
+
+        case "pull_apk": {
+            const device = getStringArg(args, "device");
+            const remotePath = getStringArg(args, "path");
+            const destination = getStringArg(args, "destination") || "app.apk";
+            const filename = destination.split(/[\\/]/).pop() || "app.apk";
+            const bytes = await webUsbAdb.pullFileBytes(device, remotePath);
+            const blobBytes = new Uint8Array(bytes.byteLength);
+            blobBytes.set(bytes);
+            triggerBrowserDownload(
+                new Blob([blobBytes], { type: "application/vnd.android.package-archive" }),
+                filename
+            );
+            return filename as T;
+        }
+
+        // ---- Screen Recording & In-Browser Mirroring ----
+        case "open_scrcpy": {
+            const device = getStringArg(args, "device");
+            if (!device) {
+                throw new Error("A connected WebUSB device is required to open Web Mirror.");
+            }
+            emitWebEvent("open-web-mirror", { device });
+            return undefined as T;
+        }
+
+        case "start_screen_recording": {
+            const device = getStringArg(args, "device");
+            const prev = screenRecordingStreams.get(device);
+            if (prev) {
+                await prev.stop();
+                screenRecordingStreams.delete(device);
+            }
+            const handle = await webUsbAdb.spawnLineStream(
+                device,
+                "screenrecord --verbose /sdcard/robot_runner_rec.mp4",
+                () => undefined,
+                () => {
+                    screenRecordingStreams.delete(device);
+                }
+            );
+            screenRecordingStreams.set(device, handle);
+            return "Recording started via WebUSB" as T;
+        }
+
+        case "stop_screen_recording": {
+            const device = getStringArg(args, "device");
+            const localPath = getStringArg(args, "localPath", "local_path") || `recording_${device}_${Date.now()}.mp4`;
+            const filename = localPath.split(/[\\/]/).pop() || `recording_${device}.mp4`;
+
+            // Send SIGINT so Android's screenrecord finalizes the MP4 moov atom cleanly
+            await webUsbAdb.shellText(device, "pkill -2 screenrecord 2>/dev/null || killall -2 screenrecord 2>/dev/null || true");
+            const handle = screenRecordingStreams.get(device);
+            if (handle) {
+                screenRecordingStreams.delete(device);
+                await handle.stop().catch(() => undefined);
+            }
+            await new Promise((r) => setTimeout(r, 900));
+
+            try {
+                const bytes = await webUsbAdb.pullFileBytes(device, "/sdcard/robot_runner_rec.mp4");
+                if (bytes.byteLength < 100) {
+                    throw new Error("Failed to pull video: recorded MP4 file is empty.");
+                }
+                const blobBytes = new Uint8Array(bytes.byteLength);
+                blobBytes.set(bytes);
+                triggerBrowserDownload(new Blob([blobBytes], { type: "video/mp4" }), filename);
+                return filename as T;
+            } finally {
+                await webUsbAdb.shellText(device, "rm -f /sdcard/robot_runner_rec.mp4").catch(() => undefined);
+            }
         }
 
         // ---- Logcat Streaming ----
@@ -1089,8 +1206,119 @@ export async function invokeWebCommand<T>(
         case "list_directory_recursive":
             return [] as T;
 
-        case "check_companion_installed":
-            return false as T;
+        // ---- Android Companion over Direct WebUSB ADB TCP Socket (tcp:9876) ----
+        case "check_companion_installed": {
+            const device = getStringArg(args, "device");
+            if (!device || !webUsbAdb.getEntry(device)) return false as T;
+            return (await checkCompanionInstalledWeb(device)) as T;
+        }
+        case "start_companion_forward":
+            return COMPANION_REMOTE_PORT as T;
+        case "stop_companion_forward":
+            return undefined as T;
+        case "start_companion_server": {
+            const device = getStringArg(args, "device");
+            const timeoutSeconds = getNumArg(args, 300, "timeoutSeconds", "timeout_seconds");
+            await startCompanionServerWeb(device, timeoutSeconds);
+            return undefined as T;
+        }
+        case "stop_companion_server": {
+            await stopCompanionServerWeb(getStringArg(args, "device"));
+            return undefined as T;
+        }
+        case "launch_companion_app": {
+            await launchCompanionAppWeb(getStringArg(args, "device"));
+            return undefined as T;
+        }
+        case "enable_companion_accessibility": {
+            await enableCompanionAccessibilityWeb(getStringArg(args, "device"));
+            return undefined as T;
+        }
+        case "grant_companion_permissions": {
+            await grantCompanionPermissionsWeb(getStringArg(args, "device"));
+            return undefined as T;
+        }
+        case "companion_http_request": {
+            const device = getStringArg(args, "device");
+            const method = getStringArg(args, "method") || "GET";
+            const endpoint = getStringArg(args, "endpoint");
+            const body = typeof args?.body === "string" ? args.body : undefined;
+            const timeoutMs = getNumArg(args, 10_000, "timeoutMs", "timeout_ms");
+            return (await companionRequestTextWeb(device, method, endpoint, body, timeoutMs)) as T;
+        }
+        case "fetch_companion_info": {
+            const device = getStringArg(args, "device");
+            return (await companionRequestTextWeb(device, "GET", "/device-info", undefined, 5000)) as T;
+        }
+        case "fetch_companion_ui_tree": {
+            const device = getStringArg(args, "device");
+            return (await companionRequestTextWeb(device, "GET", "/ui-tree", undefined, 4000)) as T;
+        }
+        case "fetch_companion_events": {
+            const device = getStringArg(args, "device");
+            return (await companionRequestTextWeb(device, "GET", "/events/recent", undefined, 5000)) as T;
+        }
+        case "fetch_companion_pending_snippet": {
+            const device = getStringArg(args, "device");
+            try {
+                const raw = await companionRequestTextWeb(device, "GET", "/inspector/pending-snippet", undefined, 2500);
+                const parsed = JSON.parse(raw) as { status?: string; snippet?: string | null };
+                return (parsed?.snippet ?? null) as T;
+            } catch {
+                return null as T;
+            }
+        }
+        case "fetch_companion_screenshot": {
+            return (await fetchCompanionScreenshotWeb(getStringArg(args, "device"), false)) as T;
+        }
+        case "fetch_companion_fast_screenshot": {
+            return (await fetchCompanionScreenshotWeb(getStringArg(args, "device"), true)) as T;
+        }
+        case "run_companion_standalone_checkup": {
+            const device = getStringArg(args, "device");
+            return (await companionRequestTextWeb(device, "GET", "/checkup/run", undefined, 60_000)) as T;
+        }
+        case "generate_companion_pdf_report": {
+            const device = getStringArg(args, "device");
+            return (await companionRequestTextWeb(device, "GET", "/checkup/pdf", undefined, 60_000)) as T;
+        }
+        case "trigger_companion_action": {
+            const device = getStringArg(args, "device");
+            const endpoint = getStringArg(args, "endpoint");
+            const method = getStringArg(args, "method") || "POST";
+            const payload = typeof args?.payload === "string" ? args.payload : undefined;
+            return (await companionRequestTextWeb(device, method, endpoint, payload, 15_000)) as T;
+        }
+        case "perform_companion_node_action": {
+            const device = getStringArg(args, "device");
+            const payload = JSON.stringify({
+                resourceId: args?.resourceId ?? args?.resource_id ?? null,
+                text: args?.text ?? null,
+                contentDescription: args?.contentDescription ?? args?.content_description ?? null,
+                action: getStringArg(args, "action"),
+                value: args?.value ?? null,
+            });
+            return (await companionRequestTextWeb(device, "POST", "/action/node-perform", payload, 5000)) as T;
+        }
+        case "fetch_companion_artifacts": {
+            const device = getStringArg(args, "device");
+            return (await companionRequestTextWeb(device, "GET", "/sync/artifacts", undefined, 15_000)) as T;
+        }
+        case "fetch_companion_fleet_peers": {
+            const device = getStringArg(args, "device");
+            return (await companionRequestTextWeb(device, "GET", "/fleet/peers", undefined, 5000)) as T;
+        }
+        case "push_companion_payload": {
+            const device = getStringArg(args, "device");
+            const payload = getStringArg(args, "payload");
+            return (await companionRequestTextWeb(device, "POST", "/sync/push", payload, 15_000)) as T;
+        }
+        case "get_host_metadata": {
+            return {
+                hostname: typeof location !== "undefined" ? location.hostname || "Web Browser" : "Web Browser",
+                os_name: typeof navigator !== "undefined" ? navigator.platform || "Web" : "Web",
+            } as T;
+        }
 
         default: {
             if (DESKTOP_ONLY_COMMANDS.has(cmd)) {

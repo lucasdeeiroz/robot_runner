@@ -1,7 +1,7 @@
 import { LazyStore } from '@tauri-apps/plugin-store';
 import { useState, useEffect, useRef, createContext, useContext, ReactNode } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { invoke, isTauriRuntime, webUsbAdb } from './transport';
+import { invoke, isTauriRuntime, localBridge, webUsbAdb } from './transport';
 import { feedback } from './feedback';
 import { checkForUpdates, UpdateInfo } from './updater';
 import { getRemoteString } from './remoteConfig';
@@ -1010,7 +1010,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
      */
     const checkSystemVersions = async (forceUsageMode?: UsageMode, forceFramework?: Framework, useCache: boolean = false, forceNgrok?: boolean) => {
         const runId = ++checkRunIdRef.current;
-        if (!isTauriRuntime()) {
+        if (!isTauriRuntime() && !localBridge.isConnected()) {
             const webVersions = createBaseVersions();
             webVersions.adb = webUsbAdb.isSupported() ? 'WebUSB ADB (Tango 2.6)' : 'WebUSB Unavailable';
             setSystemVersions(webVersions);

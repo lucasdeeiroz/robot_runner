@@ -1,7 +1,7 @@
 
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Smartphone, RefreshCw, History, Activity, Zap, Wifi, Usb, Globe } from 'lucide-react';
+import { Smartphone, RefreshCw, History, Activity, Zap, Wifi, Usb, Globe, Link2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useDevices } from '@/lib/deviceStore';
 import { DeviceCard } from '@/components/molecules/DeviceCard';
@@ -23,6 +23,8 @@ import pkg from '../../../../package.json';
 import { Alert } from '@/components/atoms/Alert';
 import { Modal } from '@/components/organisms/Modal';
 import { ConnectSubTab } from '@/components/tabs/home/ConnectSubTab';
+import { LocalBridgeModal, type DesktopBridgeStatus } from '@/components/organisms/LocalBridgeModal';
+import { openEmbeddedMirror } from '@/components/organisms/WebMirrorModal';
 
 interface HomeSubTabProps {
     onNavigate: (page: string) => void;
@@ -31,7 +33,9 @@ interface HomeSubTabProps {
 export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
     const { t } = useTranslation();
     const { settings } = useSettings();
-    const { devices, loading: loadingDevices, loadDevices, webUsbSupported, connectWebUsbDevice } = useDevices();
+    const { devices, loading: loadingDevices, loadDevices, webUsbSupported, bridgeConnected, connectWebUsbDevice } = useDevices();
+    const [isBridgeModalOpen, setIsBridgeModalOpen] = useState(false);
+    const [desktopBridgeRunning, setDesktopBridgeRunning] = useState(false);
     const [history, setHistory] = useState<TestLog[]>(getCachedHistory());
     const [loadingHistory, setLoadingHistory] = useState(false);
     const { addToolboxSession, setActiveSessionId } = useTestSessions();
@@ -48,10 +52,11 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
         settingPathKey: 'screenshots'
     });
 
-    // Monitor Server Status
+    // Monitor Server Status (Desktop Tauri OR Web + Local Bridge)
     useEffect(() => {
-        if (!isTauriRuntime()) {
+        if (!isTauriRuntime() && !bridgeConnected) {
             setAdbRunning(webUsbAdb.isSupported() && webUsbAdb.hasDevices());
+            setAppiumRunning(false);
             return webUsbAdb.subscribe(() => {
                 setAdbRunning(webUsbAdb.isSupported() && webUsbAdb.hasDevices());
             });
@@ -73,6 +78,10 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
                 if (appiumResult.status === 'fulfilled') {
                     setAppiumRunning(appiumResult.value.running);
                 }
+                if (isTauriRuntime()) {
+                    const bStatus = await invoke<DesktopBridgeStatus>('get_local_bridge_status').catch(() => null);
+                    if (bStatus) setDesktopBridgeRunning(bStatus.running);
+                }
             } catch (e) {
                 console.error('Failed to check server status', e);
             }
@@ -81,7 +90,7 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
         checkStatus();
         const interval = setInterval(checkStatus, 3000);
         return () => clearInterval(interval);
-    }, [settings.appiumHost, settings.appiumPort, settings.appiumBasePath]);
+    }, [settings.appiumHost, settings.appiumPort, settings.appiumBasePath, bridgeConnected]);
 
     // Auto-refresh devices every 5 seconds when this screen is active
     useEffect(() => {
@@ -123,8 +132,10 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
             feedback.toast.success('feedback.mirror_launched');
             logEvent('scrcpy_launched', { success: true });
         } catch (e: any) {
-            feedback.toast.error("toolbox.scrcpy.open_error", e);
-            logEvent('scrcpy_launch_error', { error_message: e?.message || String(e) });
+            // Fallback to built-in embedded mirror if native scrcpy is missing or fails
+            openEmbeddedMirror(device.udid);
+            feedback.toast.info('home.web_mirror.fallback_notice');
+            logEvent('scrcpy_launch_error', { error_message: e?.message || String(e), fallback: 'embedded_mirror' });
         }
     };
 
@@ -334,11 +345,13 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
                     <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant/40">
                         {isTauriRuntime()
                             ? t('home.server_hub.title')
-                            : t('home.webusb.hub_title', 'Web Mode • WebUSB ADB')}
+                            : bridgeConnected
+                                ? t('home.bridge.hub_title', 'Web Mode • Local Bridge')
+                                : t('home.webusb.hub_title', 'Web Mode • WebUSB ADB')}
                     </span>
                 </div>
 
-                {isTauriRuntime() ? (
+                {isTauriRuntime() || bridgeConnected ? (
                     <>
                         <div className="flex items-center gap-2">
                             <Button
@@ -371,6 +384,26 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
                             <Button
                                 variant="ghost"
                                 size="sm"
+                                onClick={() => setIsBridgeModalOpen(true)}
+                                className={`h-9 px-3 rounded-xl gap-2 transition-all ${
+                                    (isTauriRuntime() ? desktopBridgeRunning : bridgeConnected)
+                                        ? 'text-success bg-success/10'
+                                        : 'text-on-surface-variant/70 hover:bg-primary/10 hover:text-primary'
+                                }`}
+                                leftIcon={<Link2 size={14} />}
+                            >
+                                <span className="text-xs font-semibold">
+                                    {isTauriRuntime()
+                                        ? t('home.bridge.web_bridge_btn', 'Web Bridge')
+                                        : t('home.bridge.connected_badge', 'Bridge Connected')}
+                                </span>
+                                {(isTauriRuntime() ? desktopBridgeRunning : bridgeConnected) && (
+                                    <div className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />
+                                )}
+                            </Button>
+                            <Button
+                                variant="ghost"
+                                size="sm"
                                 onClick={handleKillAllTests}
                                 className="h-9 px-3 rounded-xl gap-2 hover:bg-error/10 text-error/80"
                                 leftIcon={<Power size={14} />}
@@ -380,7 +413,7 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
                         </div>
                     </>
                 ) : (
-                    <div className="flex flex-wrap items-center gap-3 flex-1">
+                    <div className="flex flex-wrap items-center gap-2 flex-1">
                         <span className={`inline-flex items-center gap-2 text-xs font-medium px-3 py-1 rounded-xl ${webUsbSupported ? 'bg-primary/10 text-primary' : 'bg-warning-container/40 text-on-surface-variant'}`}>
                             <span className={`w-2 h-2 rounded-full ${adbRunning ? 'bg-success animate-pulse' : webUsbSupported ? 'bg-primary' : 'bg-warning'}`} />
                             {adbRunning
@@ -389,17 +422,28 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
                                     ? t('home.webusb.status_ready', 'WebUSB Ready (Chrome / Edge)')
                                     : t('home.webusb.status_unsupported', 'WebUSB requires Chrome or Edge over HTTPS')}
                         </span>
-                        {webUsbSupported && (
+                        <div className="ml-auto flex items-center gap-2">
                             <Button
-                                variant="primary"
+                                variant="secondary"
                                 size="sm"
-                                onClick={() => void connectWebUsbDevice()}
-                                className="h-9 px-3 rounded-xl gap-2 ml-auto"
-                                leftIcon={<Usb size={14} />}
+                                onClick={() => setIsBridgeModalOpen(true)}
+                                className="h-9 px-3 rounded-xl gap-2"
+                                leftIcon={<Link2 size={14} />}
                             >
-                                <span className="text-xs font-semibold">{t('home.webusb.connect_button', 'Connect USB Device')}</span>
+                                <span className="text-xs font-semibold">{t('home.bridge.connect', 'Connect Bridge')}</span>
                             </Button>
-                        )}
+                            {webUsbSupported && (
+                                <Button
+                                    variant="primary"
+                                    size="sm"
+                                    onClick={() => void connectWebUsbDevice()}
+                                    className="h-9 px-3 rounded-xl gap-2"
+                                    leftIcon={<Usb size={14} />}
+                                >
+                                    <span className="text-xs font-semibold">{t('home.webusb.connect_button', 'Connect USB Device')}</span>
+                                </Button>
+                            )}
+                        </div>
                     </div>
                 )}
             </div>
@@ -454,7 +498,7 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
                             </p>
                         </div>
                         <div className="flex flex-wrap items-center justify-center gap-3 mt-2">
-                            {!isTauriRuntime() && webUsbSupported && (
+                            {!isTauriRuntime() && webUsbSupported && !bridgeConnected && (
                                 <Button
                                     variant="primary"
                                     onClick={() => void connectWebUsbDevice()}
@@ -462,6 +506,16 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
                                     leftIcon={<Usb size={16} />}
                                 >
                                     {t('home.webusb.connect_button', 'Connect USB Device')}
+                                </Button>
+                            )}
+                            {!isTauriRuntime() && !bridgeConnected && (
+                                <Button
+                                    variant="secondary"
+                                    onClick={() => setIsBridgeModalOpen(true)}
+                                    className="rounded-2xl px-6"
+                                    leftIcon={<Link2 size={16} />}
+                                >
+                                    {t('home.bridge.connect', 'Connect Bridge')}
                                 </Button>
                             )}
                             <Button
@@ -562,6 +616,19 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
                     </motion.section>
                 )}
             </AnimatePresence>
+
+            <LocalBridgeModal
+                isOpen={isBridgeModalOpen}
+                onClose={() => setIsBridgeModalOpen(false)}
+                onConnectionChanged={() => {
+                    void loadDevices();
+                    if (isTauriRuntime()) {
+                        void invoke<DesktopBridgeStatus>('get_local_bridge_status')
+                            .then((s) => setDesktopBridgeRunning(s.running))
+                            .catch(() => undefined);
+                    }
+                }}
+            />
 
             <Modal
                 isOpen={isConnectModalOpen}

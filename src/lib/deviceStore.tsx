@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { invoke, isTauriRuntime, webUsbAdb } from '@/lib/transport';
+import { invoke, isTauriRuntime, localBridge, webUsbAdb } from '@/lib/transport';
 import { Device } from '@/lib/types';
 import { feedback } from '@/lib/feedback';
 
@@ -12,6 +12,7 @@ interface DeviceContextType {
     toggleDevice: (udid: string, multi: boolean) => void;
     selectSingleDevice: (udid: string) => void;
     webUsbSupported: boolean;
+    bridgeConnected: boolean;
     connectWebUsbDevice: () => Promise<void>;
     disconnectWebUsbDevice: (udid: string) => Promise<void>;
 }
@@ -22,10 +23,11 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
     const [devices, setDevices] = useState<Device[]>([]);
     const [selectedDevices, setSelectedDevices] = useState<string[]>([]);
     const [loading, setLoading] = useState(false);
+    const [bridgeConnected, setBridgeConnected] = useState(!isTauriRuntime() && localBridge.isConnected());
     const webUsbSupported = !isTauriRuntime() && webUsbAdb.isSupported();
 
     const loadDevices = useCallback(async () => {
-        if (!isTauriRuntime() && !webUsbAdb.isSupported()) {
+        if (!isTauriRuntime() && !localBridge.isConnected() && !webUsbAdb.isSupported()) {
             setDevices([]);
             setLoading(false);
             return;
@@ -87,13 +89,21 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
         await loadDevices();
     }, [loadDevices]);
 
-    // Load on mount and subscribe to WebUSB connection changes in Web Mode
+    // Load on mount and subscribe to WebUSB + Local Bridge connection changes in Web Mode
     useEffect(() => {
         loadDevices();
         if (!isTauriRuntime()) {
-            return webUsbAdb.subscribe(() => {
+            const unsubUsb = webUsbAdb.subscribe(() => {
                 void loadDevices();
             });
+            const unsubBridge = localBridge.subscribe(() => {
+                setBridgeConnected(localBridge.isConnected());
+                void loadDevices();
+            });
+            return () => {
+                unsubUsb();
+                unsubBridge();
+            };
         }
     }, [loadDevices]);
 
@@ -123,6 +133,7 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
             toggleDevice,
             selectSingleDevice,
             webUsbSupported,
+            bridgeConnected,
             connectWebUsbDevice,
             disconnectWebUsbDevice
         }}>

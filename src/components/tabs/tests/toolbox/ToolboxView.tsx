@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { AlignLeft, Terminal, Cpu, Cast, FileText, StopCircle, RefreshCcw, Camera, Video, Square, LayoutGrid, Minimize2, Maximize2, Package, Globe, Activity, Timer, ShieldCheck, Rocket } from "lucide-react";
 import clsx from "clsx";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/transport";
+import { openEmbeddedMirror } from "@/components/organisms/WebMirrorModal";
 import { useSettings, isToolGroupUnavailable } from "@/lib/settings";
 import { logEvent } from "@/lib/analytics";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -188,8 +189,10 @@ export function ToolboxView({ session, isCompact = false, onNavigate }: ToolboxV
             feedback.toast.success('feedback.mirror_launched');
             logEvent('scrcpy_launched', { success: true });
         } catch (e: any) {
-            feedback.toast.error("toolbox.scrcpy.open_error", e);
-            logEvent('scrcpy_launch_error', { error_message: e?.message || String(e) });
+            // Fallback to built-in embedded mirror if native scrcpy is missing or fails
+            openEmbeddedMirror(session.deviceUdid);
+            feedback.toast.info('home.web_mirror.fallback_notice');
+            logEvent('scrcpy_launch_error', { error_message: e?.message || String(e), fallback: 'embedded_mirror' });
         }
     };
 
