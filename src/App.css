@@ -94,7 +94,9 @@ body,
 #root {
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -102,7 +104,22 @@ body {
   /* Apply Material 3 dynamic variables */
   background-color: rgb(var(--md-sys-color-surface));
   color: rgb(var(--md-sys-color-on-surface));
+  caret-color: rgb(var(--md-sys-color-primary));
   transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+::selection {
+  background-color: rgb(var(--md-sys-color-primary) / 0.25);
+  color: rgb(var(--md-sys-color-on-surface));
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Removed aggressive global scroll overrides to allow proper page constraint and overflow management */
@@ -261,20 +278,22 @@ button:hover .rai-letter-r-ghost,
   position: relative;
 }
 
-[data-tooltip]:hover,
-[data-tooltip]:focus-visible {
-  z-index: 99999 !important;
-}
+@media (hover: hover) {
+  [data-tooltip]:hover,
+  [data-tooltip]:focus-visible {
+    z-index: 99999 !important;
+  }
 
-/* Elevate stacking context and prevent clipping for all ancestors up the tree when hovering a tooltip, except for scrollable or explicitly hidden overflow containers to prevent layout shift */
-*:not(html):not(body):not([class*="overflow-y-auto"]):not([class*="overflow-auto"]):not([class*="overflow-y-scroll"]):not([class*="overflow-scroll"]):not([class*="overflow-hidden"]):not([class*="overflow-x-hidden"]):not([class*="overflow-y-hidden"]):has([data-tooltip]:hover) {
-  z-index: 99999 !important;
-  overflow: visible !important;
-}
+  /* Elevate stacking context and prevent clipping for all ancestors up the tree when hovering a tooltip, except for scrollable or explicitly hidden overflow containers to prevent layout shift */
+  *:not(html):not(body):not(main):not([class*="overflow-y-auto"]):not([class*="overflow-auto"]):not([class*="overflow-y-scroll"]):not([class*="overflow-scroll"]):not([class*="overflow-hidden"]):not([class*="overflow-x-hidden"]):not([class*="overflow-y-hidden"]):has([data-tooltip]:hover) {
+    z-index: 99999 !important;
+    overflow: visible !important;
+  }
 
-/* For scrollable or hidden overflow containers, only elevate z-index to avoid layout/scroll resetting and flickering */
-*:not(html):not(body):where([class*="overflow-y-auto"], [class*="overflow-auto"], [class*="overflow-y-scroll"], [class*="overflow-scroll"], [class*="overflow-hidden"], [class*="overflow-x-hidden"], [class*="overflow-y-hidden"]):has([data-tooltip]:hover) {
-  z-index: 99999 !important;
+  /* For scrollable or hidden overflow containers, only elevate z-index to avoid layout/scroll resetting and flickering */
+  *:not(html):not(body):not(main):where([class*="overflow-y-auto"], [class*="overflow-auto"], [class*="overflow-y-scroll"], [class*="overflow-scroll"], [class*="overflow-hidden"], [class*="overflow-x-hidden"], [class*="overflow-y-hidden"]):has([data-tooltip]:hover) {
+    z-index: 99999 !important;
+  }
 }
 
 [data-tooltip=""]::after,
@@ -356,6 +375,13 @@ button:hover .rai-letter-r-ghost,
 [data-tooltip][data-position="left"]:focus-visible::after {
   opacity: 1;
   transform: translateY(-50%) scale(1);
+}
+
+/* Suppress hover tooltips on touch-only devices to prevent sticky overlays and horizontal overflow */
+@media (hover: none) {
+  [data-tooltip]::after {
+    display: none !important;
+  }
 }
 
 /* ExpressiveLoading Keyframes */

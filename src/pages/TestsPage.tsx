@@ -264,7 +264,7 @@ export function TestsPage({ onNavigate }: TestsPageProps) {
                 className="z-20 relative shrink-0"
                 layoutId="tests-page-tabs"
                 actions={
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         {sessions.length >= 2 ? (
                             <Button
                                 variant="unstyled"
@@ -315,7 +315,7 @@ export function TestsPage({ onNavigate }: TestsPageProps) {
                             <AnimatePresence>
                                 {isSettingsOpen && (
                                     <StaggerContainer
-                                        className="absolute top-full right-0 mt-2 w-72 bg-surface backdrop-blur-md border border-outline-variant/30 rounded-2xl shadow-xl p-3 z-50 flex flex-col gap-4"
+                                        className="absolute top-full right-0 mt-2 w-[min(18rem,calc(100vw-2rem))] bg-surface backdrop-blur-md border border-outline-variant/30 rounded-2xl shadow-xl p-3 z-50 flex flex-col gap-4"
                                         onClick={(e: React.MouseEvent) => e.stopPropagation()}
                                     >
                                         <div className="text-xs font-bold uppercase tracking-wider text-on-surface-variant/60 px-1">

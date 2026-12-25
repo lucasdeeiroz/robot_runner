@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { invoke } from "@/lib/transport";
+import { invoke, isTauriRuntime } from "@/lib/transport";
 import { Wifi, Link, Unplug, Globe, Copy, KeyRound } from "lucide-react";
 import clsx from "clsx";
 import { useSettings, isToolGroupUnavailable } from "@/lib/settings";
@@ -285,12 +285,17 @@ export function ConnectSubTab({ onDeviceConnected, selectedDevice }: ConnectSubT
     };
 
     return (
-        <div className="h-full space-y-6 overflow-auto">
+        <div className="h-full space-y-6 overflow-y-auto overflow-x-hidden">
             <ConfirmationModal
                 isOpen={showPaymentModal}
                 onClose={() => setShowPaymentModal(false)}
                 onConfirm={async () => {
-                    await openUrl('https://dashboard.ngrok.com/settings#id-verification');
+                    const url = 'https://dashboard.ngrok.com/settings#id-verification';
+                    if (isTauriRuntime()) {
+                        await openUrl(url);
+                    } else {
+                        window.open(url, '_blank', 'noopener,noreferrer');
+                    }
                     setShowPaymentModal(false);
                 }}
                 title={t('connect.status.payment_required_title')}
@@ -426,7 +431,7 @@ export function ConnectSubTab({ onDeviceConnected, selectedDevice }: ConnectSubT
                 </div>
 
                 <div className="flex flex-wrap gap-3 mt-4">
-                    <div className="flex gap-3 w-full">
+                    <div className="flex flex-wrap gap-3 w-full items-center">
                         <SplitButton
                             variant="primary"
                             disabled={loading || !ip || !port}
@@ -524,7 +529,7 @@ export function ConnectSubTab({ onDeviceConnected, selectedDevice }: ConnectSubT
                             {/* Dummy Content to show underneath blurred overlay */}
                             <div className="flex flex-col gap-2">
                                 <label className="text-xs font-medium text-on-surface-variant/80 ml-1">{t('connect.labels.config')}</label>
-                                <div className="flex items-center gap-2 p-3 bg-surface border border-outline-variant/30 rounded-2xl">
+                                <div className="flex flex-wrap items-center gap-2 p-3 bg-surface border border-outline-variant/30 rounded-2xl">
                                     <span className="text-sm text-on-surface-variant/80">{t('connect.labels.expose_port')}:</span>
                                     <span className="font-mono text-sm font-bold text-on-surface/80">5555</span>
                                     <span className="text-outline-variant mx-2">|</span>
@@ -541,7 +546,7 @@ export function ConnectSubTab({ onDeviceConnected, selectedDevice }: ConnectSubT
                             <div className="space-y-4">
                                 <div className="flex flex-col gap-2">
                                     <label className="text-xs font-medium text-on-surface-variant/80 ml-1">{t('connect.labels.config')}</label>
-                                    <div className="flex items-center gap-2 p-3 bg-surface border border-outline-variant/30 rounded-2xl">
+                                    <div className="flex flex-wrap items-center gap-2 p-3 bg-surface border border-outline-variant/30 rounded-2xl">
                                         <span className="text-sm text-on-surface-variant/80">{t('connect.labels.expose_port')}:</span>
                                         <span className="font-mono text-sm font-bold text-on-surface/80">5555</span>
                                         <span className="text-outline-variant mx-2">|</span>
@@ -571,9 +576,9 @@ export function ConnectSubTab({ onDeviceConnected, selectedDevice }: ConnectSubT
                                 ) : (
                                     <div className="space-y-4 animate-in fade-in">
                                         <div className="bg-success-container/10 border border-success-container/20 rounded-2xl p-4 flex flex-col items-center text-center space-y-2">
-                                            <span className="text-xs font-bold text-on-success-container/10 uppercase tracking-wider">{t('connect.status.tunnel_active')}</span>
-                                            <div className="flex items-center gap-2 bg-on-primary px-3 py-1.5 rounded-2xl border border-success-container/20">
-                                                <span className="font-mono text-lg text-on-surface/50 select-all">{ngrokUrl}</span>
+                                            <span className="text-xs font-bold text-on-success-container uppercase tracking-wider">{t('connect.status.tunnel_active')}</span>
+                                            <div className="flex items-center gap-2 bg-on-primary px-3 py-1.5 rounded-2xl border border-success-container/20 max-w-full">
+                                                <span className="font-mono text-sm sm:text-lg text-on-surface/80 select-all break-all">{ngrokUrl}</span>
                                                 <Button
                                                     variant="ghost"
                                                     size="sm"
@@ -591,7 +596,7 @@ export function ConnectSubTab({ onDeviceConnected, selectedDevice }: ConnectSubT
                                         <Button
                                             onClick={handleStopNgrok}
                                             variant="danger"
-                                            className="w-full bg-error-container hover:bg-error-container/20 text-error-container/80 justify-center border-none"
+                                            className="w-full bg-error-container hover:brightness-110 text-on-error-container justify-center border-none"
                                             leftIcon={<Unplug size={18} />}
                                         >
                                             {t('connect.actions.stop_tunnel')}

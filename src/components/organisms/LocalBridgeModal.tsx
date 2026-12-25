@@ -130,7 +130,7 @@ export function LocalBridgeModal({ isOpen, onClose, onConnectionChanged }: Local
                         )}
                     </p>
 
-                    <div className="bg-surface-variant/30 border border-outline-variant/20 rounded-2xl p-4 flex items-center justify-between gap-3">
+                    <div className="bg-surface-variant/30 border border-outline-variant/20 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
                         <div className="flex items-center gap-3">
                             <div
                                 className={`w-2.5 h-2.5 rounded-full ${
@@ -235,7 +235,7 @@ export function LocalBridgeModal({ isOpen, onClose, onConnectionChanged }: Local
                         placeholder={t("home.bridge.token_placeholder", "Paste the 64-character token from Desktop Bridge")}
                     />
 
-                    <div className="flex items-center justify-end gap-2 pt-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
                         {bridgeConnected && (
                             <Button
                                 type="button"

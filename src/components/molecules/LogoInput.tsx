@@ -22,7 +22,7 @@ export function LogoInput({ label, value, onUpload, onDelete, placeholder }: Log
                 <div className={clsx(
                     "flex items-center justify-center w-6 h-6 rounded-2xl shrink-0",
                     value
-                        ? "bg-success-container text-on-success-container/10"
+                        ? "bg-success-container text-on-success-container"
                         : "bg-outline-variant text-on-surface/80"
                 )}>
                     {value ? <Check size={14} /> : <ImageIcon size={14} />}

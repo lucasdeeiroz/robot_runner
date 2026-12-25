@@ -5,7 +5,7 @@ import { useSettings } from "@/lib/settings";
 import { HistoryCharts } from "@/components/organisms/HistoryCharts";
 import { Cloud, XCircle, Calendar, ChevronDown, ChevronRight, CheckCircle, Clock, PieChart, Search, RefreshCw, Settings, HardDrive } from 'lucide-react';
 import clsx from 'clsx';
-import { invoke, isTauri } from '@tauri-apps/api/core';
+import { invoke, isTauriRuntime, localBridge } from '@/lib/transport';
 import { useTranslation } from "react-i18next";
 import { feedback } from '@/lib/feedback';
 import { Section } from "@/components/organisms/Section";
@@ -157,7 +157,7 @@ export function HistorySubTab({ onNavigate }: HistorySubTabProps) {
     }, [settings.paths.logs, user?.uid, activeProfileName, settings.automationFramework]);
 
     const loadHistory = async (refresh: boolean = false) => {
-        if (!isTauri()) {
+        if (!isTauriRuntime() && !localBridge.isConnected()) {
             setHistory([]);
             setLoadingHistory(false);
             return;
@@ -433,7 +433,7 @@ export function HistorySubTab({ onNavigate }: HistorySubTabProps) {
     });
 
     return (
-        <div ref={historyContainerRef} className="flex-1 min-h-0 bg-surface border border-outline-variant/30 rounded-2xl p-4 overflow-hidden relative flex flex-col">
+        <div ref={historyContainerRef} className="flex-1 min-h-0 bg-surface border border-outline-variant/30 rounded-2xl p-3 sm:p-4 overflow-hidden relative flex flex-col">
             <Section
                 title={t('tests_page.history')}
                 icon={Calendar}
@@ -494,9 +494,20 @@ export function HistorySubTab({ onNavigate }: HistorySubTabProps) {
                 }
             />
 
-            {!isHistoryNarrow && (
-                <div className="flex flex-wrap items-center gap-2 mb-4 justify-between w-full">
-                    <div className="flex flex-wrap items-center gap-2">
+            {isHistoryNarrow && (
+                <div className="mb-3">
+                    <Input
+                        placeholder={t('tests_page.filter.search')}
+                        value={filterText}
+                        onChange={(e) => setFilterText(e.target.value)}
+                        leftIcon={<Search size={16} />}
+                        className="bg-surface/50"
+                    />
+                </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2 mb-4 justify-between w-full">
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
                         <Select
                             value={filterPeriod}
                             onChange={(e) => setFilterPeriod(e.target.value)}
@@ -506,8 +517,8 @@ export function HistorySubTab({ onNavigate }: HistorySubTabProps) {
                                 { value: "last_7_days", label: t('tests_page.filter.last_7_days') },
                                 { value: "last_30_days", label: t('tests_page.filter.last_30_days') }
                             ]}
-                            className="bg-surface/50 py-1.5 text-sm"
-                            containerClassName="w-auto min-w-[130px]"
+                            className="bg-surface/50 py-1.5 text-xs sm:text-sm"
+                            containerClassName="w-full sm:w-auto sm:min-w-[130px]"
                         />
                         <Select
                             value={groupBy}
@@ -519,8 +530,8 @@ export function HistorySubTab({ onNavigate }: HistorySubTabProps) {
                                 { value: "suite", label: t('tests_page.filter.suite') },
                                 { value: "os_version", label: t('tests_page.filter.os_version') }
                             ]}
-                            className="bg-surface/50 py-1.5 text-sm"
-                            containerClassName="w-auto min-w-[150px]"
+                            className="bg-surface/50 py-1.5 text-xs sm:text-sm"
+                            containerClassName="w-full sm:w-auto sm:min-w-[150px]"
                         />
                         <Select
                             value={filterStatus}
@@ -529,8 +540,8 @@ export function HistorySubTab({ onNavigate }: HistorySubTabProps) {
                                 { value: "all", label: t('tests_page.filter.all_status') },
                                 ...statuses.map(s => ({ value: s, label: s }))
                             ]}
-                            className="bg-surface/50 py-1.5 text-sm"
-                            containerClassName="w-auto min-w-[120px]"
+                            className="bg-surface/50 py-1.5 text-xs sm:text-sm"
+                            containerClassName="w-full sm:w-auto sm:min-w-[120px]"
                         />
                         <Select
                             value={filterDevice}
@@ -539,8 +550,8 @@ export function HistorySubTab({ onNavigate }: HistorySubTabProps) {
                                 { value: "all", label: t('tests_page.filter.all_devices') },
                                 ...devices.map(d => ({ value: d, label: d }))
                             ]}
-                            className="bg-surface/50 py-1.5 text-sm"
-                            containerClassName="w-auto min-w-[150px]"
+                            className="bg-surface/50 py-1.5 text-xs sm:text-sm"
+                            containerClassName="w-full sm:w-auto sm:min-w-[150px]"
                         />
                         <Select
                             value={filterOS}
@@ -549,31 +560,30 @@ export function HistorySubTab({ onNavigate }: HistorySubTabProps) {
                                 { value: "all", label: t('tests_page.filter.all_os') },
                                 ...osVersions.map(o => ({ value: o, label: `Android ${o}` }))
                             ]}
-                            className="bg-surface/50 py-1.5 text-sm"
-                            containerClassName="w-auto min-w-[120px]"
+                            className="bg-surface/50 py-1.5 text-xs sm:text-sm"
+                            containerClassName="col-span-2 sm:col-span-1 w-full sm:w-auto sm:min-w-[120px]"
                         />
 
 
-                    </div>
-
-                    {showCharts && (
-                        <div className="flex items-center bg-surface/50 border border-outline-variant/30 rounded-lg p-1">
-                            <Button
-                                onClick={() => setCountMethod('suites')}
-                                className={clsx("m-0 p-0 px-3 text-xs font-medium rounded-md transition-colors", countMethod === 'suites' ? "bg-primary/20 text-primary" : "bg-transparent shadow-none text-on-surface-variant hover:bg-on-surface/5")}
-                            >
-                                {t('tests_page.charts.count_by_suites')}
-                            </Button>
-                            <Button
-                                onClick={() => setCountMethod('tests')}
-                                className={clsx("m-0 p-0 px-3 text-xs font-medium rounded-md transition-colors", countMethod === 'tests' ? "bg-primary/20 text-primary" : "bg-transparent shadow-none text-on-surface-variant hover:bg-on-surface/5")}
-                            >
-                                {t('tests_page.charts.count_by_tests')}
-                            </Button>
-                        </div>
-                    )}
                 </div>
-            )}
+
+                {showCharts && (
+                    <div className="flex items-center bg-surface/50 border border-outline-variant/30 rounded-lg p-1">
+                        <Button
+                            onClick={() => setCountMethod('suites')}
+                            className={clsx("m-0 p-0 px-3 text-xs font-medium rounded-md transition-colors", countMethod === 'suites' ? "bg-primary/20 text-primary" : "bg-transparent shadow-none text-on-surface-variant hover:bg-on-surface/5")}
+                        >
+                            {t('tests_page.charts.count_by_suites')}
+                        </Button>
+                        <Button
+                            onClick={() => setCountMethod('tests')}
+                            className={clsx("m-0 p-0 px-3 text-xs font-medium rounded-md transition-colors", countMethod === 'tests' ? "bg-primary/20 text-primary" : "bg-transparent shadow-none text-on-surface-variant hover:bg-on-surface/5")}
+                        >
+                            {t('tests_page.charts.count_by_tests')}
+                        </Button>
+                    </div>
+                )}
+            </div>
 
             <div ref={parentRef} className="flex-1 overflow-y-auto pr-2 relative">
                 <AnimatePresence>
@@ -611,7 +621,7 @@ export function HistorySubTab({ onNavigate }: HistorySubTabProps) {
                                 <p className="text-sm text-on-surface-variant max-w-xs mx-auto mb-6">
                                     {t('settings_page.paths.logs_desc', "Configure o diretório onde os logs do Robot Framework são salvos para visualizar o histórico.")}
                                 </p>
-                                <div className="flex gap-4">
+                                <div className="flex flex-wrap justify-center gap-3">
                                     <Button
                                         onClick={async () => {
                                             const { open } = await import("@tauri-apps/plugin-dialog");
@@ -689,8 +699,8 @@ export function HistorySubTab({ onNavigate }: HistorySubTabProps) {
                                         >
                                             {!collapsedGroups[item.groupName] ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                                             <span className="font-semibold text-sm text-on-surface-variant/80 flex-1 text-left">
-                                                {item.groupName === 'PASS' ? <span className="text-on-success-container/10">{item.groupName}</span> :
-                                                    item.groupName === 'FAIL' ? <span className="text-error-container/80">{item.groupName}</span> : item.groupName}
+                                                {item.groupName === 'PASS' ? <span className="text-success">{item.groupName}</span> :
+                                                    item.groupName === 'FAIL' ? <span className="text-error">{item.groupName}</span> : item.groupName}
                                             </span>
                                             <span className="text-xs text-on-surface-variant/80 bg-outline-variant px-1.5 py-0.5 rounded-2xl">
                                                 {item.count}
@@ -707,7 +717,7 @@ export function HistorySubTab({ onNavigate }: HistorySubTabProps) {
                                                     handleLogClick(item.log);
                                                 }
                                             }}
-                                            className="flex flex-row items-center gap-4 p-4 bg-surface/50 border border-outline-variant/30 rounded-2xl hover:border-primary/40 hover:bg-surface-variant/10 cursor-pointer transition-all shadow-sm group mx-1"
+                                            className="flex flex-row items-center gap-3 sm:gap-4 p-3 sm:p-4 bg-surface/50 border border-outline-variant/30 rounded-2xl hover:border-primary/40 hover:bg-surface-variant/10 cursor-pointer transition-all shadow-sm group mx-1"
                                         >
                                             <div className="flex gap-4 items-start min-w-0 flex-1">
                                                 <div className={clsx(

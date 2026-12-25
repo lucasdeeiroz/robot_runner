@@ -283,7 +283,7 @@ export function WebMirrorModal() {
 
     return createPortal(
         <AnimatePresence>
-            <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
+            <div className="fixed inset-0 z-[110] flex items-center justify-center p-2 sm:p-4">
                 <motion.div
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
@@ -295,7 +295,7 @@ export function WebMirrorModal() {
                     initial={{ opacity: 0, scale: 0.96, y: 12 }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.96, y: 12 }}
-                    className="relative z-10 bg-surface border border-outline-variant/30 rounded-3xl shadow-2xl flex flex-col max-h-[92vh] w-full max-w-xl overflow-hidden"
+                    className="relative z-10 bg-surface border border-outline-variant/30 rounded-3xl shadow-2xl flex flex-col max-h-[94dvh] w-full max-w-xl overflow-hidden"
                 >
                     {/* Header */}
                     <div className="flex items-center justify-between px-4 py-3 border-b border-outline-variant/20 bg-surface-variant/20">
@@ -354,7 +354,7 @@ export function WebMirrorModal() {
                     </div>
 
                     {/* Interactive Screen Canvas */}
-                    <div className="flex-1 min-h-[380px] bg-black/90 flex items-center justify-center p-3 overflow-hidden select-none">
+                    <div className="flex-1 min-h-[240px] sm:min-h-[380px] bg-black/90 flex items-center justify-center p-2 sm:p-3 overflow-hidden select-none">
                         {frameSrc ? (
                             <img
                                 ref={imgRef}
@@ -363,7 +363,7 @@ export function WebMirrorModal() {
                                 draggable={false}
                                 onPointerDown={handlePointerDown}
                                 onPointerUp={(e) => void handlePointerUp(e)}
-                                className="max-h-[62vh] max-w-full object-contain rounded-xl cursor-crosshair shadow-xl border border-outline-variant/20"
+                                className="max-h-[50dvh] sm:max-h-[62vh] max-w-full object-contain rounded-xl cursor-crosshair touch-none shadow-xl border border-outline-variant/20"
                             />
                         ) : (
                             <div className="flex flex-col items-center gap-3 text-center px-6">
@@ -376,8 +376,8 @@ export function WebMirrorModal() {
                     </div>
 
                     {/* Navigation & Text Input Footer */}
-                    <div className="p-3 border-t border-outline-variant/20 bg-surface-variant/10 flex flex-col gap-2.5">
-                        <div className="flex items-center justify-center gap-2">
+                    <div className="p-2.5 sm:p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-outline-variant/20 bg-surface-variant/10 flex flex-col gap-2.5">
+                        <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
                             <Button variant="ghost" size="sm" onClick={() => void sendKey("4")} title="Back" className="rounded-xl px-3">
                                 <ArrowLeft size={16} />
                             </Button>

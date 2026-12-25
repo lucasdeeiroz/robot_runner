@@ -1674,7 +1674,7 @@ export function MapperSubTab({ isActive, selectedDeviceId }: MapperSubTabProps) 
     const hasElementFocus = !!selectedNode || !!currentElement.id;
 
     return (
-        <div ref={setContainerRef} className="flex-1 min-h-[700px] flex flex-col space-y-4">
+        <div ref={setContainerRef} className="flex-1 min-h-0 lg:min-h-[700px] flex flex-col space-y-3 sm:space-y-4">
             {!selectedDevice && is_test_mode !== 'web' ? (
                 <div className="h-full flex-1 flex flex-col items-center justify-center text-on-surface/80">
                     <Scan size={48} className="mb-4 opacity-20" />
@@ -1778,8 +1778,8 @@ export function MapperSubTab({ isActive, selectedDeviceId }: MapperSubTabProps) 
                     >
                     </Section>
 
-                    <div className="flex-1 grid grid-cols-[auto_1fr] gap-2 min-h-0 overflow-hidden">
-                        <div className="flex flex-col items-center justify-center overflow-hidden relative max-w-[30vw] rounded-2xl">
+                    <div className="flex-1 flex flex-col lg:grid lg:grid-cols-[auto_1fr] gap-3 lg:gap-2 min-h-0 overflow-y-auto lg:overflow-hidden">
+                        <div className="flex flex-col items-center justify-center overflow-hidden relative w-full lg:w-auto max-w-full lg:max-w-[30vw] min-h-[300px] max-h-[55dvh] lg:max-h-none rounded-2xl shrink-0">
                             <DeviceViewport
                                 screenshot={screenshot}
                                 rootNode={rootNode}
@@ -1881,7 +1881,7 @@ export function MapperSubTab({ isActive, selectedDeviceId }: MapperSubTabProps) 
                                                 </div>
                                             </div>
                                         </div>
-                                        <div className="flex gap-2">
+                                        <div className="flex flex-wrap gap-2">
                                             <Button
                                                 variant="outline"
                                                 onClick={() => {
@@ -1899,7 +1899,7 @@ export function MapperSubTab({ isActive, selectedDeviceId }: MapperSubTabProps) 
                                             <div className="relative group" ref={loadMenuRef}>
                                                 <Button variant="ghost" onClick={() => setShowLoadMenu(!showLoadMenu)} className="gap-2"><FileClock size={16} /> {t('mapper.saved_screens')}</Button>
                                                 {showLoadMenu && (
-                                                    <div className="absolute top-full left-0 mt-2 w-80 bg-surface rounded-xl shadow-xl border border-outline-variant/30 overflow-hidden z-[100] flex flex-col max-h-80">
+                                                    <div className="absolute top-full left-0 mt-2 w-[min(20rem,calc(100vw-2.5rem))] bg-surface rounded-xl shadow-xl border border-outline-variant/30 overflow-hidden z-[100] flex flex-col max-h-80">
                                                         <div className="p-2 border-b border-outline-variant/30 bg-surface-variant/5 flex flex-col gap-2">
                                                             <div className="px-1 text-[10px] font-bold text-on-surface-variant/50 uppercase tracking-widest flex justify-between items-center">
                                                                 <span>{t('mapper.saved_screens')}</span>
@@ -2022,11 +2022,11 @@ export function MapperSubTab({ isActive, selectedDeviceId }: MapperSubTabProps) 
                                             </div>
                                         </div>
                                     </div>
-                                    <div className="flex items-center justify-between border-t border-b border-outline-variant/30 p-4">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-b border-outline-variant/30 p-3 sm:p-4">
                                         <h3 className="text-sm font-semibold text-primary dark:text-primary/80 uppercase tracking-wider flex items-center gap-2">
                                             <SearchCode size={14} /> {t('mapper.screen_mapper')}
                                         </h3>
-                                        <div className="flex gap-2">
+                                        <div className="flex flex-wrap gap-2">
                                             <div className="relative group" ref={elementsMenuRef}>
                                                 <Button
                                                     variant="ghost"
@@ -2089,7 +2089,7 @@ export function MapperSubTab({ isActive, selectedDeviceId }: MapperSubTabProps) 
                                                 </Button>
 
                                                 {showElementsMenu && (
-                                                    <div className="absolute top-full right-0 mt-2 w-80 bg-surface rounded-xl shadow-xl border border-outline-variant/30 overflow-hidden z-[100] flex flex-col max-h-100">
+                                                    <div className="absolute top-full right-0 mt-2 w-[min(20rem,calc(100vw-2.5rem))] bg-surface rounded-xl shadow-xl border border-outline-variant/30 overflow-hidden z-[100] flex flex-col max-h-100">
                                                         <div className="p-2 border-b border-outline-variant/30 bg-surface-variant/5 flex flex-col gap-2">
                                                             <div className="px-1 text-[10px] font-bold text-on-surface-variant/50 uppercase tracking-widest">
                                                                 {t('mapper.saved_elements', 'Saved Elements')}
@@ -2348,7 +2348,7 @@ export function MapperSubTab({ isActive, selectedDeviceId }: MapperSubTabProps) 
                                                             placeholder={t('mapper.placeholder.element_description', 'Element description (AI only)')}
                                                             className="h-20"
                                                         />
-                                                        <div className="grid grid-cols-2 gap-4">
+                                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                                             <Select
                                                                 label={t('mapper.input.element_type')}
                                                                 value={currentElement.type || 'button'}
@@ -2393,7 +2393,7 @@ export function MapperSubTab({ isActive, selectedDeviceId }: MapperSubTabProps) 
                                                                 />
                                                                 <span className="text-sm font-medium text-on-surface">Assertion Target <span className="opacity-50 text-xs ml-1">(Verifies screen load)</span></span>
                                                             </div>
-                                                            <div className="grid grid-cols-2 gap-4">
+                                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                                                 <Input
                                                                     label="Expected Data (Mocks)"
                                                                     value={currentElement.expected_data || ''}

@@ -39,25 +39,25 @@ export function DeviceCard({ device, onMirror, onToolbox, onAction }: DeviceCard
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95 }}
-            className="group bg-surface/40 hover:bg-surface/75 border border-outline-variant/10 hover:border-primary/25 rounded-[32px] p-5 transition-all duration-300 hover:shadow-2xl hover:shadow-primary/5 flex gap-5 relative"
+            className="group bg-surface/40 hover:bg-surface/75 border border-outline-variant/10 hover:border-primary/25 rounded-3xl sm:rounded-[32px] p-4 sm:p-5 transition-all duration-300 hover:shadow-2xl hover:shadow-primary/5 flex flex-col sm:flex-row gap-4 sm:gap-5 relative overflow-hidden"
         >
             {/* Background Accent */}
             <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full -mr-16 -mt-16 blur-3xl group-hover:bg-primary/10 transition-colors pointer-events-none overflow-hidden" />
 
             {/* Left Side: Main Info & Stats */}
-            <div className="flex-1 flex flex-col gap-5 relative z-10">
+            <div className="flex-1 min-w-0 flex flex-col gap-4 sm:gap-5 relative z-10">
                 {/* Header Info */}
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-3 sm:gap-4">
                     <div className={clsx(
-                        "w-16 h-16 rounded-[24px] flex items-center justify-center transition-all duration-500",
+                        "w-12 h-12 sm:w-16 sm:h-16 rounded-2xl sm:rounded-[24px] flex items-center justify-center transition-all duration-500 shrink-0",
                         isOnline ? "bg-primary/10 text-primary shadow-inner shadow-primary/5 group-hover:scale-105 group-hover:rotate-3" : "bg-on-surface/5 text-on-surface-variant/40"
                     )}>
-                        <Smartphone size={32} strokeWidth={1.5} />
+                        <Smartphone size={26} className="sm:w-8 sm:h-8" strokeWidth={1.5} />
                     </div>
                     <div className="flex flex-col min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
-                                <h3 className="font-bold text-xl text-on-surface tracking-tight truncate leading-tight" title={device.model}>
+                            <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                                <h3 className="font-bold text-lg sm:text-xl text-on-surface tracking-tight truncate leading-tight" title={device.model}>
                                     {device.model || 'Unknown Device'}
                                 </h3>
                                 <CompanionBadge
@@ -143,8 +143,8 @@ export function DeviceCard({ device, onMirror, onToolbox, onAction }: DeviceCard
                 </div>
             </div>
 
-            {/* Right Side: Actions Column */}
-            <div className="flex flex-col gap-2 justify-between items-center relative z-20 py-1">
+            {/* Right Side: Actions Column (bottom bar on mobile, right rail on sm+) */}
+            <div className="flex flex-row-reverse sm:flex-col gap-2 justify-between items-center relative z-20 pt-3 sm:pt-1 border-t sm:border-t-0 border-outline-variant/15">
                 <DropdownMenu
                     align="right"
                     trigger={
@@ -191,7 +191,7 @@ export function DeviceCard({ device, onMirror, onToolbox, onAction }: DeviceCard
                     ]}
                 />
 
-                <div className="flex flex-col gap-3">
+                <div className="flex flex-row sm:flex-col gap-2 sm:gap-3 flex-wrap">
                     <Button
                         onClick={() => onMirror(device)}
                         disabled={!isOnline}
@@ -199,9 +199,10 @@ export function DeviceCard({ device, onMirror, onToolbox, onAction }: DeviceCard
                         size="icon"
                         data-tooltip={t('home.actions.mirror')}
                         data-position="left"
-                        className="h-10 w-10 rounded-xl shadow-lg shadow-primary/10 hover:shadow-primary/20 active:scale-90 transition-all"
+                        className="h-10 w-auto px-3 sm:px-0 sm:w-10 rounded-xl shadow-lg shadow-primary/10 hover:shadow-primary/20 active:scale-90 transition-all gap-1.5"
                     >
-                        <Monitor size={20} />
+                        <Monitor size={18} className="shrink-0" />
+                        <span className="sm:hidden text-xs font-semibold whitespace-nowrap">{t('home.actions.mirror')}</span>
                     </Button>
                     <Button
                         onClick={() => onToolbox(device)}
@@ -210,9 +211,10 @@ export function DeviceCard({ device, onMirror, onToolbox, onAction }: DeviceCard
                         size="icon"
                         data-tooltip={t('home.actions.toolbox')}
                         data-position="left"
-                        className="h-10 w-10 rounded-xl border-outline-variant/30 hover:bg-surface-variant/80 active:scale-90 transition-all"
+                        className="h-10 w-auto px-3 sm:px-0 sm:w-10 rounded-xl border-outline-variant/30 hover:bg-surface-variant/80 active:scale-90 transition-all gap-1.5"
                     >
-                        <Wrench size={20} />
+                        <Wrench size={18} className="shrink-0" />
+                        <span className="sm:hidden text-xs font-semibold whitespace-nowrap">{t('home.actions.toolbox')}</span>
                     </Button>
                 </div>
             </div>

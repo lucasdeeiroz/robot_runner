@@ -870,7 +870,7 @@ export function StopwatchSubTab({ selectedDevice, isTestRunning = false, allowAc
                             dropdownPosition="top"
                         />
                     </div>
-                    <div className="w-48">
+                    <div className="flex-1 min-w-[140px] sm:flex-none sm:w-48">
                         <input
                             type="text"
                             value={extraTags}

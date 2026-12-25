@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { AlignLeft, Terminal, Cpu, Cast, FileText, StopCircle, RefreshCcw, Camera, Video, Square, LayoutGrid, Minimize2, Maximize2, Package, Globe, Activity, Timer, ShieldCheck, Rocket } from "lucide-react";
 import clsx from "clsx";
-import { invoke } from "@/lib/transport";
+import { invoke, isTauriRuntime } from "@/lib/transport";
 import { openEmbeddedMirror } from "@/components/organisms/WebMirrorModal";
 import { useSettings, isToolGroupUnavailable } from "@/lib/settings";
 import { logEvent } from "@/lib/analytics";
@@ -315,7 +315,11 @@ export function ToolboxView({ session, isCompact = false, onNavigate }: ToolboxV
             const downloadUrl = `https://github.com/lucasdeeiroz/robot_runner/releases/download/${tag}/companion.apk`;
 
             feedback.toast.raw.success(t('apps.downloading_companion', { version: tag, defaultValue: `Downloading companion.apk (${tag})...` }));
-            await openUrl(downloadUrl);
+            if (isTauriRuntime()) {
+                await openUrl(downloadUrl);
+            } else {
+                window.open(downloadUrl, '_blank', 'noopener,noreferrer');
+            }
         } catch (e) {
             feedback.toast.raw.error(t('apps.error.download_companion_failed', { defaultValue: 'Failed to open download link' }), e);
         }
@@ -323,8 +327,8 @@ export function ToolboxView({ session, isCompact = false, onNavigate }: ToolboxV
 
     return (
         <div ref={containerRef} className={clsx(
-            "h-full flex-1 min-h-0 flex flex-col space-y-4 pointer-events-auto relative z-10 bg-surface",
-            !isCompact && "rounded-2xl p-4 border border-outline-variant/30",
+            "h-full flex-1 min-h-0 flex flex-col space-y-3 sm:space-y-4 pointer-events-auto relative z-10 bg-surface",
+            !isCompact && "rounded-2xl p-2.5 sm:p-4 border border-outline-variant/30",
             isCompact && "p-2"
         )}>
             {/* Tool Selection Header */}
@@ -462,7 +466,7 @@ export function ToolboxView({ session, isCompact = false, onNavigate }: ToolboxV
                     )
                 }
                 actions={
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         {/* Session Controls */}
                         <div className="flex bg-surface p-1 rounded-2xl border border-outline-variant/30 items-center">
                             {isWebMode ? (

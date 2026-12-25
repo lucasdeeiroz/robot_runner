@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/transport";
 import { Play, FolderOpen, FileText, FileCode, History, ChartNoAxesGantt, X, Settings2, Info, Settings, Terminal } from "lucide-react";
 import { useSettings } from "@/lib/settings";
 import { useTestSessions } from "@/lib/testSessionStore";
@@ -668,7 +668,7 @@ export function TestsSubTab({ selectedDevices, devices, onNavigate }: TestsSubTa
                 } : undefined}
             />
 
-            <div className="flex-1 min-h-0 flex gap-4">
+            <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-3 md:gap-4">
                 <div className="flex-1 overflow-hidden bg-transparent relative">
                     <FileExplorer
                         key={mode}
@@ -744,8 +744,8 @@ export function TestsSubTab({ selectedDevices, devices, onNavigate }: TestsSubTa
                     activeId={mode}
                     onChange={handleTabChange}
                     variant="pills"
-                    orientation="vertical"
-                    className={clsx("shrink-0 gap-6 justify-between", isNarrow ? "w-fit" : "w-48")}
+                    orientation={isNarrow ? "horizontal" : "vertical"}
+                    className={clsx("shrink-0 gap-3 md:gap-6 justify-between", isNarrow ? "w-full" : "w-48")}
                     menus={
                         <>
                             <SelectionCounter />

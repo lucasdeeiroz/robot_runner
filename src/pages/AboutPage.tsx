@@ -71,12 +71,12 @@ export function AboutPage({ onNavigate: _onNavigate }: AboutPageProps) {
                 iconSize="xl"
             />
 
-            <div className="flex-1 overflow-y-auto custom-scrollbar pr-1">
-                <div className="grid gap-6">
+            <div className="flex-1 overflow-y-auto custom-scrollbar pr-0 sm:pr-1 pb-6">
+                <div className="grid gap-4 sm:gap-6">
                     {/* Main Info Card */}
-                    <div className="bg-surface border border-outline-variant/30 rounded-2xl p-8 flex flex-col items-center text-center shadow-sm">
-                        <div className="w-20 h-20 bg-primary/10 rounded-2xl flex items-center justify-center mb-6 shadow-lg shadow-primary/10">
-                            <Bot size={40} className="text-primary" />
+                    <div className="bg-surface border border-outline-variant/30 rounded-2xl p-5 sm:p-8 flex flex-col items-center text-center shadow-sm">
+                        <div className="w-16 h-16 sm:w-20 sm:h-20 bg-primary/10 rounded-2xl flex items-center justify-center mb-4 sm:mb-6 shadow-lg shadow-primary/10">
+                            <Bot size={36} className="sm:w-10 sm:h-10 text-primary" />
                         </div>
 
                         <h2 
@@ -85,10 +85,10 @@ export function AboutPage({ onNavigate: _onNavigate }: AboutPageProps) {
                         >
                             Robot Runner
                         </h2>
-                        <p className="mt-6 text-on-surface-variant/80 max-w-lg mx-auto leading-relaxed">
+                        <p className="mt-4 sm:mt-6 text-sm sm:text-base text-on-surface-variant/80 max-w-lg mx-auto leading-relaxed">
                             {t('about.long_description')}
                         </p>
-                        <div className="mt-6 inline-flex items-center gap-2 pl-3 pr-2 py-1.5 rounded-2xl bg-primary/10 border border-primary/20 text-primary dark:text-primary/80 text-sm font-medium">
+                        <div className="mt-6 inline-flex flex-wrap items-center justify-center gap-2 px-3 py-2 sm:py-1.5 sm:pl-3 sm:pr-2 rounded-2xl bg-primary/10 border border-primary/20 text-primary dark:text-primary/80 text-sm font-medium max-w-full">
                             <span className="text-xs text-on-surface-variant font-medium whitespace-nowrap">{t('about.update_channel')}:</span>
                             <div className="w-28">
                                 <Select
@@ -108,9 +108,9 @@ export function AboutPage({ onNavigate: _onNavigate }: AboutPageProps) {
                                     ]}
                                 />
                             </div>
-                            <div className="w-px h-3 bg-primary/20 mx-0.5" />
+                            <div className="hidden sm:block w-px h-3 bg-primary/20 mx-0.5" />
                             <span>v{appVersion}</span>
-                            <div className="w-px h-3 bg-primary/20 mx-0.5" />
+                            <div className="hidden sm:block w-px h-3 bg-primary/20 mx-0.5" />
                             <Button
                                 variant="ghost"
                                 size="sm"

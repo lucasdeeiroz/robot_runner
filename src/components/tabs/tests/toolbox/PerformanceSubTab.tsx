@@ -379,8 +379,8 @@ export const PerformanceSubTab = React.memo(function PerformanceSubTab({
                         )}
                     </div>
                 }
-                menus={!isNarrow ? (
-                    <div className="w-48">
+                menus={
+                    <div className="w-full sm:w-48">
                         <Select
                             value={selectedPackage}
                             onChange={(e) => {
@@ -395,7 +395,7 @@ export const PerformanceSubTab = React.memo(function PerformanceSubTab({
                             leftIcon={<PackageIcon size={14} />}
                         />
                     </div>
-                ) : null}
+                }
                 actions={
                     <>
                         <Button

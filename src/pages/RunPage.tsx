@@ -201,7 +201,7 @@ export function RunPage({ onNavigate, initialTab }: RunPageProps) {
             />
 
             {/* Main Content Area */}
-            <div className="flex-1 min-h-0 bg-surface p-4 relative z-10 rounded-2xl border border-outline-variant/30 flex flex-col">
+            <div className="flex-1 min-h-0 bg-surface p-2.5 sm:p-4 relative z-10 rounded-2xl border border-outline-variant/30 flex flex-col">
                 {settings.usageMode !== 'explorer' && activeTab === 'tests' && (
                     <div className="h-full flex-1 min-h-0 flex flex-col">
                         <TestsSubTab selectedDevices={selectedDevices} devices={devices} onNavigate={onNavigate} />

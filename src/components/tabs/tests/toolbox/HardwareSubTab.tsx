@@ -395,7 +395,7 @@ export function HardwareSubTab({ selectedDevice, isTestRunning, allowActionsDuri
                         icon={Keyboard}
                     >
                         <div className="flex flex-col gap-4">
-                            <div className="flex gap-2">
+                            <div className="flex flex-col sm:flex-row gap-2">
                                 <Input
                                     placeholder={t('toolbox.hardware.input.text_placeholder', 'Enter text to inject...')}
                                     value={textInput}
@@ -403,11 +403,11 @@ export function HardwareSubTab({ selectedDevice, isTestRunning, allowActionsDuri
                                     disabled={disabled}
                                     className="flex-1"
                                 />
-                                <Button variant="primary" className="whitespace-nowrap shrink-0" onClick={sendText} disabled={disabled || !textInput} leftIcon={<Send size={16} />}>
+                                <Button variant="primary" className="whitespace-nowrap shrink-0 justify-center" onClick={sendText} disabled={disabled || !textInput} leftIcon={<Send size={16} />}>
                                     {t('toolbox.hardware.input.send_text', 'Send Text')}
                                 </Button>
                             </div>
-                            <div className="grid grid-cols-6 gap-2">
+                            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                                 <Button variant="secondary" size="icon" onClick={() => sendKeyEvent('3')} disabled={disabled} title={t('toolbox.hardware.input.home', 'Home')}><Home size={16} /></Button>
                                 <Button variant="secondary" size="icon" onClick={() => sendKeyEvent('4')} disabled={disabled} title={t('toolbox.hardware.input.back', 'Back')}><ArrowLeft size={16} /></Button>
                                 <Button variant="secondary" size="icon" onClick={() => sendKeyEvent('187')} disabled={disabled} title={t('toolbox.hardware.input.recents', 'Recents')}><Square size={16} /></Button>
@@ -423,7 +423,7 @@ export function HardwareSubTab({ selectedDevice, isTestRunning, allowActionsDuri
                         title={t('toolbox.hardware.locale.title', 'Locale Override')}
                         icon={Globe2}
                     >
-                        <div className="flex gap-2">
+                        <div className="flex flex-col sm:flex-row gap-2">
                             <Select
                                 value={localeInput}
                                 onChange={(e) => setLocaleInput(e.target.value)}
@@ -526,26 +526,34 @@ export function HardwareSubTab({ selectedDevice, isTestRunning, allowActionsDuri
                                 options={appPackages.map(pkg => ({ label: pkg, value: pkg }))}
                                 dropdownPosition="top"
                             />
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="flex items-center gap-2"><Camera size={16} /> {t('toolbox.hardware.permission.camera', 'Camera')}</div>
-                                <div className="flex gap-2 justify-end">
-                                    <Button variant="secondary" onClick={() => togglePermission('android.permission.CAMERA', true)} disabled={disabled}>{t('toolbox.hardware.permission.grant', 'Grant')}</Button>
-                                    <Button variant="outline" onClick={() => togglePermission('android.permission.CAMERA', false)} disabled={disabled}>{t('toolbox.hardware.permission.revoke', 'Revoke')}</Button>
+                            <div className="flex flex-col gap-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2 text-sm"><Camera size={16} /> {t('toolbox.hardware.permission.camera', 'Camera')}</div>
+                                    <div className="flex gap-2">
+                                        <Button variant="secondary" size="sm" onClick={() => togglePermission('android.permission.CAMERA', true)} disabled={disabled}>{t('toolbox.hardware.permission.grant', 'Grant')}</Button>
+                                        <Button variant="outline" size="sm" onClick={() => togglePermission('android.permission.CAMERA', false)} disabled={disabled}>{t('toolbox.hardware.permission.revoke', 'Revoke')}</Button>
+                                    </div>
                                 </div>
-                                <div className="flex items-center gap-2"><Locate size={16} /> {t('toolbox.hardware.permission.location', 'Location')}</div>
-                                <div className="flex gap-2 justify-end">
-                                    <Button variant="secondary" onClick={() => togglePermission('android.permission.ACCESS_FINE_LOCATION', true)} disabled={disabled}>{t('toolbox.hardware.permission.grant', 'Grant')}</Button>
-                                    <Button variant="outline" onClick={() => togglePermission('android.permission.ACCESS_FINE_LOCATION', false)} disabled={disabled}>{t('toolbox.hardware.permission.revoke', 'Revoke')}</Button>
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2 text-sm"><Locate size={16} /> {t('toolbox.hardware.permission.location', 'Location')}</div>
+                                    <div className="flex gap-2">
+                                        <Button variant="secondary" size="sm" onClick={() => togglePermission('android.permission.ACCESS_FINE_LOCATION', true)} disabled={disabled}>{t('toolbox.hardware.permission.grant', 'Grant')}</Button>
+                                        <Button variant="outline" size="sm" onClick={() => togglePermission('android.permission.ACCESS_FINE_LOCATION', false)} disabled={disabled}>{t('toolbox.hardware.permission.revoke', 'Revoke')}</Button>
+                                    </div>
                                 </div>
-                                <div className="flex items-center gap-2"><Bell size={16} /> {t('toolbox.hardware.permission.notifications', 'Notifications')}</div>
-                                <div className="flex gap-2 justify-end">
-                                    <Button variant="secondary" onClick={() => togglePermission('android.permission.POST_NOTIFICATIONS', true)} disabled={disabled}>{t('toolbox.hardware.permission.grant', 'Grant')}</Button>
-                                    <Button variant="outline" onClick={() => togglePermission('android.permission.POST_NOTIFICATIONS', false)} disabled={disabled}>{t('toolbox.hardware.permission.revoke', 'Revoke')}</Button>
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2 text-sm"><Bell size={16} /> {t('toolbox.hardware.permission.notifications', 'Notifications')}</div>
+                                    <div className="flex gap-2">
+                                        <Button variant="secondary" size="sm" onClick={() => togglePermission('android.permission.POST_NOTIFICATIONS', true)} disabled={disabled}>{t('toolbox.hardware.permission.grant', 'Grant')}</Button>
+                                        <Button variant="outline" size="sm" onClick={() => togglePermission('android.permission.POST_NOTIFICATIONS', false)} disabled={disabled}>{t('toolbox.hardware.permission.revoke', 'Revoke')}</Button>
+                                    </div>
                                 </div>
-                                <div className="flex items-center gap-2"><HardDrive size={16} /> {t('toolbox.hardware.permission.storage', 'Storage')}</div>
-                                <div className="flex gap-2 justify-end">
-                                    <Button variant="secondary" onClick={() => togglePermission('android.permission.READ_EXTERNAL_STORAGE', true)} disabled={disabled}>{t('toolbox.hardware.permission.grant', 'Grant')}</Button>
-                                    <Button variant="outline" onClick={() => togglePermission('android.permission.READ_EXTERNAL_STORAGE', false)} disabled={disabled}>{t('toolbox.hardware.permission.revoke', 'Revoke')}</Button>
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2 text-sm"><HardDrive size={16} /> {t('toolbox.hardware.permission.storage', 'Storage')}</div>
+                                    <div className="flex gap-2">
+                                        <Button variant="secondary" size="sm" onClick={() => togglePermission('android.permission.READ_EXTERNAL_STORAGE', true)} disabled={disabled}>{t('toolbox.hardware.permission.grant', 'Grant')}</Button>
+                                        <Button variant="outline" size="sm" onClick={() => togglePermission('android.permission.READ_EXTERNAL_STORAGE', false)} disabled={disabled}>{t('toolbox.hardware.permission.revoke', 'Revoke')}</Button>
+                                    </div>
                                 </div>
                             </div>
                         </div>

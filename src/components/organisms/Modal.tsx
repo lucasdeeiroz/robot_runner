@@ -43,7 +43,7 @@ export function Modal({ isOpen, onClose, title, children, className, zIndex }: M
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     style={{ zIndex: zIndex ?? 150000 }}
-                    className="fixed inset-0 flex items-center justify-center p-4"
+                    className="fixed inset-0 flex items-center justify-center p-2 sm:p-4"
                 >
                     {/* Backdrop */}
                     <motion.div
@@ -64,23 +64,23 @@ export function Modal({ isOpen, onClose, title, children, className, zIndex }: M
                         exit={{ opacity: 0, scale: 0.95, y: 10 }}
                         transition={{ type: "spring", stiffness: 350, damping: 25, mass: 1 }}
                         className={clsx(
-                            "relative bg-surface rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col border border-outline-variant/30",
+                            "relative bg-surface rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92dvh] flex flex-col border border-outline-variant/30 overflow-hidden",
                             className
                         )}
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="flex items-center justify-between p-4 border-b border-outline-variant/30 shrink-0">
-                            <h2 className="text-lg font-semibold text-on-surface/80">{title}</h2>
+                        <div className="flex items-center justify-between gap-2 p-3.5 sm:p-4 border-b border-outline-variant/30 shrink-0">
+                            <h2 className="text-base sm:text-lg font-semibold text-on-surface/80 truncate min-w-0">{title}</h2>
                             <Button
                                 variant="ghost" size="icon"
                                 onClick={onClose}
                                 aria-label={t('common.close', 'Close')}
-                                className="w-8 h-8 text-on-surface/80 hover:text-on-surface-variant/80 rounded-full"
+                                className="w-9 h-9 text-on-surface/80 hover:text-on-surface-variant/80 rounded-full shrink-0"
                             >
                                 <X size={20} />
                             </Button>
                         </div>
-                        <div className="flex-1 overflow-y-auto p-4 min-h-0">
+                        <div className="flex-1 overflow-y-auto p-3.5 sm:p-4 pb-[max(1rem,env(safe-area-inset-bottom))] min-h-0 custom-scrollbar">
                             {children}
                         </div>
                     </motion.div>

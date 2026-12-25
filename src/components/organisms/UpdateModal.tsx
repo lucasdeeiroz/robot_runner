@@ -6,6 +6,7 @@ import { Download, CheckCircle2, AlertCircle, ExternalLink } from 'lucide-react'
 import { UpdateAsset, UpdateIntegrityError, downloadAndInstall } from '@/lib/updater';
 import { feedback } from '@/lib/feedback';
 import { openUrl } from '@tauri-apps/plugin-opener';
+import { isTauriRuntime } from '@/lib/transport';
 
 interface UpdateModalProps {
     isOpen: boolean;
@@ -68,10 +69,10 @@ export function UpdateModal({ isOpen, onClose, assets, latestVersion }: UpdateMo
                     {assets.map((asset) => (
                         <div 
                             key={asset.url}
-                            className="flex items-center justify-between p-4 bg-surface-variant/20 border border-outline-variant/30 rounded-2xl hover:border-primary/30 transition-colors"
+                            className="flex flex-wrap items-center justify-between gap-3 p-3.5 sm:p-4 bg-surface-variant/20 border border-outline-variant/30 rounded-2xl hover:border-primary/30 transition-colors"
                         >
-                            <div className="flex flex-col">
-                                <span className="font-medium text-sm text-on-surface">{asset.name}</span>
+                            <div className="flex flex-col min-w-0 flex-1">
+                                <span className="font-medium text-sm text-on-surface truncate">{asset.name}</span>
                                 <span className="text-xs text-on-surface-variant">{formatSize(asset.size)} • {asset.type === 'installer' ? t('about.installer', 'Installer') : t('about.portable', 'Portable')}</span>
                             </div>
                             
@@ -103,7 +104,7 @@ export function UpdateModal({ isOpen, onClose, assets, latestVersion }: UpdateMo
                     </div>
                 )}
 
-                <div className="flex justify-between items-center pt-2">
+                <div className="flex flex-wrap justify-between items-center gap-2 pt-2">
                     <p className="text-[10px] text-on-surface-variant/60 flex items-center gap-1">
                         <AlertCircle size={10} />
                         {t('about.update_manual_hint', "Installer will open automatically after download.")}
@@ -112,7 +113,14 @@ export function UpdateModal({ isOpen, onClose, assets, latestVersion }: UpdateMo
                         variant="ghost"
                         size="sm"
                         className="text-xs"
-                        onClick={() => openUrl('https://github.com/lucasdeeiroz/robot_runner/releases/latest')}
+                        onClick={() => {
+                            const url = 'https://github.com/lucasdeeiroz/robot_runner/releases/latest';
+                            if (isTauriRuntime()) {
+                                void openUrl(url);
+                            } else {
+                                window.open(url, '_blank', 'noopener,noreferrer');
+                            }
+                        }}
                         rightIcon={<ExternalLink size={12} />}
                     >
                         {t('about.view_releases', "View on GitHub")}

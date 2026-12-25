@@ -22,7 +22,7 @@ export function BackgroundToolCheckIndicator({ status }: BackgroundToolCheckIndi
                     exit={{ opacity: 0, y: 16 }}
                     transition={{ type: "spring", stiffness: 300, damping: 30 }}
                     style={{ x: "-50%" }}
-                    className="fixed bottom-4 left-1/2 z-[90] flex items-center gap-2.5 px-4 py-2 rounded-full bg-surface/80 backdrop-blur-md border border-outline-variant/30 shadow-lg text-xs text-on-surface-variant pointer-events-none"
+                    className="fixed bottom-20 md:bottom-4 left-1/2 z-[90] flex items-center gap-2.5 px-4 py-2 rounded-full bg-surface/85 backdrop-blur-md border border-outline-variant/30 shadow-lg text-xs text-on-surface-variant pointer-events-none max-w-[calc(100vw-1.5rem)]"
                     role="status"
                     aria-live="polite"
                 >
