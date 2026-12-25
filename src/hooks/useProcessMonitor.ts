@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, listen } from "@/lib/transport";
 
 export interface ProcessStat {
     pid: number;
@@ -63,16 +63,14 @@ export function useProcessMonitor(
             });
 
             // Listen to stream
-            import("@tauri-apps/api/event").then(({ listen }) => {
-                listen<ProcessStatsPayload>("process_monitor_update", (event) => {
-                    if (event.payload.device === selectedDevice && isSubscribed) {
-                        setProcesses(event.payload.processes);
-                        setError(null);
-                    }
-                }).then(un => {
-                    if (isSubscribed) unlisten = un;
-                    else un();
-                });
+            listen<ProcessStatsPayload>("process_monitor_update", (event) => {
+                if (event.payload.device === selectedDevice && isSubscribed) {
+                    setProcesses(event.payload.processes);
+                    setError(null);
+                }
+            }).then(un => {
+                if (isSubscribed) unlisten = un;
+                else un();
             });
         } else if (!isActive || !selectedDevice) {
             // Clean up if not active, but retain if just autoRefresh is off

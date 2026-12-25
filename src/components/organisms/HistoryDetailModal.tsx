@@ -1,8 +1,7 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { useTranslation } from "react-i18next";
 import { XCircle, CheckCircle2, Calendar, Clock, Smartphone, FolderOpen, Cloud } from 'lucide-react';
-import { invoke } from '@tauri-apps/api/core';
-import { listen, UnlistenFn } from '@tauri-apps/api/event';
+import { invoke, listen, type UnlistenFn } from '@/lib/transport';
 import { getCachedResult, parseXmlBackground, onParseComplete } from '@/lib/xmlParseCache';
 import { Modal } from '@/components/organisms/Modal';
 import { LogTree } from '@/components/molecules/LogTree';

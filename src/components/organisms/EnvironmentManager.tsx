@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useSettings } from "@/lib/settings";
-import { invoke, isTauri } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { invoke, isTauriRuntime, listen, localBridge } from "@/lib/transport";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/atoms/Button";
 import { X, Terminal, CheckCircle2, AlertTriangle, Loader2 } from "lucide-react";
@@ -30,7 +29,16 @@ export function EnvironmentManager() {
     const [logs, setLogs] = useState<{ type: string; data: string }[]>([]);
     const [status, setStatus] = useState<EnvStatus | null>(null);
     const [setupFinished, setSetupFinished] = useState(false);
+    const [bridgeConnected, setBridgeConnected] = useState(!isTauriRuntime() && localBridge.isConnected());
+    const hasBackend = isTauriRuntime() || bridgeConnected;
     const logsEndRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (isTauriRuntime()) return;
+        return localBridge.subscribe(() => {
+            setBridgeConnected(localBridge.isConnected());
+        });
+    }, []);
 
     // Auto-scroll logs
     useEffect(() => {
@@ -40,7 +48,7 @@ export function EnvironmentManager() {
     }, [logs]);
 
     useEffect(() => {
-        if (!isTauri() || loading || !settings.paths.automationRoot) return;
+        if (!hasBackend || loading || !settings.paths.automationRoot) return;
 
         const checkEnv = async () => {
             console.log("[EnvManager] Checking environment for path:", settings.paths.automationRoot);
@@ -62,17 +70,17 @@ export function EnvironmentManager() {
         };
 
         checkEnv();
-    }, [settings.paths.automationRoot, loading]);
+    }, [hasBackend, settings.paths.automationRoot, loading]);
 
     useEffect(() => {
-        if (!isTauri()) return;
+        if (!hasBackend) return;
         const unlisten = listen<EnvInstallEvent>("env-install-log", (event) => {
             setLogs(prev => [...prev, event.payload]);
         });
         return () => {
             unlisten.then(f => f());
         };
-    }, []);
+    }, [hasBackend]);
 
     useEffect(() => {
         const handleOpen = () => {

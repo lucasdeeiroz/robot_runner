@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
-import { listen } from '@tauri-apps/api/event';
-import { invoke, isTauri } from '@tauri-apps/api/core';
+import { invoke, isTauriRuntime, listen, localBridge } from './transport';
 import { useSettings } from './settings';
 import { v4 as uuidv4 } from 'uuid';
 import { feedback } from './feedback';
@@ -72,12 +71,24 @@ export function TestSessionProvider({ children }: { children: React.ReactNode })
     const [sessions, setSessions] = useState<TestSession[]>([]);
     const [activeSessionId, setActiveSessionId] = useState<string | 'dashboard'>('dashboard');
     const [appiumRunning, setAppiumRunning] = useState(false);
+    const [bridgeConnected, setBridgeConnected] = useState(!isTauriRuntime() && localBridge.isConnected());
     const { settings, activeProfileId, profiles } = useSettings();
     const isTestRunning = useMemo(() => sessions.some(s => s.status === 'running'), [sessions]);
+    const hasBackend = isTauriRuntime() || bridgeConnected;
+
+    useEffect(() => {
+        if (isTauriRuntime()) return;
+        return localBridge.subscribe(() => {
+            setBridgeConnected(localBridge.isConnected());
+        });
+    }, []);
 
     // Periodic Appium Status Check
     useEffect(() => {
-        if (!isTauri()) return;
+        if (!hasBackend) {
+            setAppiumRunning(false);
+            return;
+        }
         const checkAppium = async () => {
             try {
                 const status = await invoke<{ running: boolean }>('get_appium_status', {
@@ -94,9 +105,9 @@ export function TestSessionProvider({ children }: { children: React.ReactNode })
         checkAppium();
         const interval = setInterval(checkAppium, 10000); // Every 10 seconds
         return () => clearInterval(interval);
-    }, [settings.appiumHost, settings.appiumPort, isTestRunning]);
+    }, [hasBackend, settings.appiumHost, settings.appiumPort, isTestRunning]);
     useEffect(() => {
-        if (!isTauri()) return;
+        if (!hasBackend) return;
         const unlistenOutputPromise = listen<TestOutputPayload>('test-output', (event) => {
             const { run_id, message } = event.payload;
             setSessions(prev => prev.map(s => {
@@ -244,7 +255,7 @@ export function TestSessionProvider({ children }: { children: React.ReactNode })
             unlistenOutputPromise.then(f => f());
             unlistenFinishedPromise.then(f => f());
         };
-    }, []);
+    }, [hasBackend]);
 
 
 

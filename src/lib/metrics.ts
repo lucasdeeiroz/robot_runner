@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/transport";
 import { analytics } from "./firebase";
 import { logEvent } from "firebase/analytics";
 

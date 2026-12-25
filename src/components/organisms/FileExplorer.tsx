@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { invoke, isTauriRuntime, localBridge } from "@/lib/transport";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Folder, File as FileIcon, ChevronRight, CornerLeftUp, FileText, FileCode, FolderSearch, Settings, RefreshCw, ArrowDownToLine, CirclePlus, CircleMinus, GitCommitVertical, CloudUpload } from "lucide-react";
 import { ExpressiveLoading } from "@/components/atoms/ExpressiveLoading";
@@ -53,6 +53,15 @@ export function FileExplorer({
     const { settings, updateSetting } = useSettings();
     const rootPath = settings.paths.automationRoot;
     const [currentPath, setCurrentPath] = useState(initialPath);
+    const [bridgeConnected, setBridgeConnected] = useState(!isTauriRuntime() && localBridge.isConnected());
+    const hasBackend = isTauriRuntime() || bridgeConnected;
+
+    useEffect(() => {
+        if (isTauriRuntime()) return;
+        return localBridge.subscribe(() => {
+            setBridgeConnected(localBridge.isConnected());
+        });
+    }, []);
 
     useEffect(() => {
         if (onPathChange && currentPath) {
@@ -235,7 +244,7 @@ export function FileExplorer({
 
     useEffect(() => {
         loadDirectory(currentPath);
-    }, [currentPath]);
+    }, [currentPath, hasBackend]);
 
     // React to props change (e.g. mode switch or settings load)
     useEffect(() => {
@@ -245,7 +254,7 @@ export function FileExplorer({
     }, [initialPath]);
 
     const loadDirectory = async (path: string) => {
-        if (!isTauri()) {
+        if (!hasBackend) {
             setEntries([]);
             setLoading(false);
             return;

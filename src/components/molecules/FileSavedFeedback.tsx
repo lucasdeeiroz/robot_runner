@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/transport";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/atoms/Button";
 
