@@ -5,7 +5,7 @@ import { askClaude } from '@/lib/dashboard/claude';
 import { askOpenAI } from '@/lib/dashboard/openai';
 import { getAgentSystemInstruction, getAgentJsonSchema, AgentResponse } from './agentProtocol';
 import { AppSettings } from '@/lib/settings';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '@/lib/transport';
 import { join } from '@tauri-apps/api/path';
 
 export interface AgentServiceResponse {

@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/transport";
 import clsx from "clsx";
 import { feedback } from "@/lib/feedback";
 

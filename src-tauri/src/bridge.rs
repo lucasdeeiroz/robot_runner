@@ -37,6 +37,8 @@ const FORWARDED_EVENTS: &[&str] = &[
     "test-finished",
     "appium-output",
     "env-install-log",
+    "service-status-update",
+    "xml-parse-progress",
 ];
 
 pub struct RunningBridge {
@@ -268,6 +270,47 @@ fn arg_u32(args: &Value, keys: &[&str]) -> Option<u32> {
     None
 }
 
+fn arg_opt_bool(args: &Value, keys: &[&str]) -> Option<bool> {
+    for k in keys {
+        if let Some(v) = args.get(*k).and_then(|v| v.as_bool()) {
+            return Some(v);
+        }
+    }
+    None
+}
+
+fn arg_opt_i32(args: &Value, keys: &[&str]) -> Option<i32> {
+    for k in keys {
+        if let Some(v) = args.get(*k) {
+            if let Some(n) = v.as_i64() {
+                return Some(n as i32);
+            }
+            if let Some(s) = v.as_str() {
+                if let Ok(n) = s.parse::<i32>() {
+                    return Some(n);
+                }
+            }
+        }
+    }
+    None
+}
+
+fn arg_u64(args: &Value, keys: &[&str]) -> Option<u64> {
+    for k in keys {
+        if let Some(v) = args.get(*k) {
+            if let Some(n) = v.as_u64() {
+                return Some(n);
+            }
+            if let Some(s) = v.as_str() {
+                if let Ok(n) = s.parse::<u64>() {
+                    return Some(n);
+                }
+            }
+        }
+    }
+    None
+}
+
 fn arg_str_vec(args: &Value, key: &str) -> Vec<String> {
     args.get(key)
         .and_then(|v| v.as_array())
@@ -279,6 +322,31 @@ fn arg_str_vec(args: &Value, key: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
+fn arg_opt_str_vec(args: &Value, keys: &[&str]) -> Option<Vec<String>> {
+    for k in keys {
+        if let Some(arr) = args.get(*k).and_then(|v| v.as_array()) {
+            let items: Vec<String> = arr
+                .iter()
+                .filter_map(|item| item.as_str().map(|s| s.to_string()))
+                .collect();
+            return Some(items);
+        }
+    }
+    None
+}
+
+fn arg_u8_vec(args: &Value, keys: &[&str]) -> Vec<u8> {
+    for k in keys {
+        if let Some(arr) = args.get(*k).and_then(|v| v.as_array()) {
+            return arr
+                .iter()
+                .filter_map(|item| item.as_u64().map(|n| n as u8))
+                .collect();
+        }
+    }
+    Vec::new()
+}
+
 fn to_json<T: Serialize, E: std::fmt::Display>(res: Result<T, E>) -> Result<Value, String> {
     match res {
         Ok(val) => serde_json::to_value(val).map_err(|e| e.to_string()),
@@ -286,7 +354,12 @@ fn to_json<T: Serialize, E: std::fmt::Display>(res: Result<T, E>) -> Result<Valu
     }
 }
 
-async fn dispatch_bridge_command(app: AppHandle, cmd: &str, args: Value) -> Result<Value, String> {
+async fn dispatch_bridge_command(
+    app: AppHandle,
+    event_tx: broadcast::Sender<String>,
+    cmd: &str,
+    args: Value,
+) -> Result<Value, String> {
     match cmd {
         // ---- Device & ADB Server ----
         "get_connected_devices" => to_json(crate::adb::device::get_connected_devices(app).await),
@@ -346,17 +419,58 @@ async fn dispatch_bridge_command(app: AppHandle, cmd: &str, args: Value) -> Resu
             crate::adb::shell::run_adb_command(app, arg_str(&args, &["device"]), arg_str_vec(&args, "args")).await,
         ),
         "start_adb_command" => {
+            let cmd_id = arg_str(&args, &["id"]);
+            let out_event = format!("cmd-output-{}", cmd_id);
+            let close_event = format!("cmd-close-{}", cmd_id);
+
+            let tx_out = event_tx.clone();
+            let out_name = out_event.clone();
+            let out_listener_id = app.listen_any(&out_event, move |evt| {
+                let payload_val: Value = serde_json::from_str(evt.payload())
+                    .unwrap_or_else(|_| Value::String(evt.payload().to_string()));
+                let envelope = json!({ "event": out_name, "payload": payload_val }).to_string();
+                let _ = tx_out.send(envelope);
+            });
+
+            let app_unlisten = app.clone();
+            let tx_close = event_tx.clone();
+            let close_name = close_event.clone();
+            let close_listener_slot = Arc::new(Mutex::new(None::<tauri::EventId>));
+            let close_slot_cb = close_listener_slot.clone();
+            let close_listener_id = app.listen_any(&close_event, move |evt| {
+                let payload_val: Value = serde_json::from_str(evt.payload())
+                    .unwrap_or_else(|_| Value::String(evt.payload().to_string()));
+                let envelope = json!({ "event": close_name, "payload": payload_val }).to_string();
+                let _ = tx_close.send(envelope);
+                app_unlisten.unlisten(out_listener_id);
+                if let Ok(mut guard) = close_slot_cb.lock() {
+                    if let Some(cid) = guard.take() {
+                        app_unlisten.unlisten(cid);
+                    }
+                }
+            });
+            if let Ok(mut guard) = close_listener_slot.lock() {
+                *guard = Some(close_listener_id);
+            }
+
             let state = app.state::<crate::adb::shell::ShellState>();
-            to_json(
-                crate::adb::shell::start_adb_command(
-                    app.clone(),
-                    state,
-                    arg_str(&args, &["id"]),
-                    arg_str(&args, &["device"]),
-                    arg_str(&args, &["command"]),
-                )
-                .await,
+            let res = crate::adb::shell::start_adb_command(
+                app.clone(),
+                state,
+                cmd_id,
+                arg_str(&args, &["device"]),
+                arg_str(&args, &["command"]),
             )
+            .await;
+            if res.is_err() {
+                app.unlisten(out_listener_id);
+                if let Ok(mut guard) = close_listener_slot.lock() {
+                    if let Some(cid) = guard.take() {
+                        app.unlisten(cid);
+                    }
+                }
+            }
+            to_json(res)
         }
         "stop_adb_command" => {
             let state = app.state::<crate::adb::shell::ShellState>();
@@ -848,6 +962,487 @@ async fn dispatch_bridge_command(app: AppHandle, cmd: &str, args: Value) -> Resu
             to_json(crate::runner::stop_test(state, arg_str(&args, &["runId", "run_id"])).await)
         }
 
+        // ---- Test Runners ----
+        "run_robot_test" => {
+            let state = app.state::<crate::runner::TestState>();
+            to_json(
+                crate::runner::run_robot_test(
+                    app.clone(),
+                    state,
+                    arg_str(&args, &["runId", "run_id"]),
+                    arg_opt_str(&args, &["testPath", "test_path"]),
+                    arg_str(&args, &["outputDir", "output_dir"]),
+                    arg_opt_str(&args, &["logsPath", "logs_path"]),
+                    arg_opt_str(&args, &["device"]),
+                    arg_opt_str(&args, &["deviceModel", "device_model"]),
+                    arg_opt_str(&args, &["androidVersion", "android_version"]),
+                    arg_opt_str(&args, &["workingDir", "working_dir"]),
+                    arg_opt_str_vec(&args, &["selectedTests", "selected_tests"]),
+                    arg_opt_str(&args, &["argumentsFile", "arguments_file"]),
+                    arg_opt_bool(&args, &["timestampOutputs", "timestamp_outputs"]),
+                    arg_opt_str(&args, &["rerunFailedFrom", "rerun_failed_from"]),
+                )
+                .await,
+            )
+        }
+        "run_maestro_test" => {
+            let state = app.state::<crate::runner::TestState>();
+            to_json(
+                crate::runner::run_maestro_test(
+                    app.clone(),
+                    state,
+                    arg_str(&args, &["runId", "run_id"]),
+                    arg_str(&args, &["testPath", "test_path"]),
+                    arg_str(&args, &["outputDir", "output_dir"]),
+                    arg_opt_str(&args, &["device"]),
+                    arg_opt_str(&args, &["maestroArgs", "maestro_args"]),
+                    arg_opt_str(&args, &["workingDir", "working_dir"]),
+                    arg_opt_str(&args, &["logsPath", "logs_path"]),
+                    arg_opt_bool(&args, &["timestampOutputs", "timestamp_outputs"]),
+                )
+                .await,
+            )
+        }
+        "run_appium_test" => {
+            let state = app.state::<crate::runner::TestState>();
+            to_json(
+                crate::runner::run_appium_test(
+                    app.clone(),
+                    state,
+                    arg_str(&args, &["runId", "run_id"]),
+                    arg_str(&args, &["projectPath", "project_path"]),
+                    arg_str(&args, &["outputDir", "output_dir"]),
+                    arg_opt_str(&args, &["logsPath", "logs_path"]),
+                    arg_opt_str(&args, &["appiumJavaArgs", "appium_java_args"]),
+                )
+                .await,
+            )
+        }
+        "run_cypress_test" => {
+            let state = app.state::<crate::runner::TestState>();
+            to_json(
+                crate::runner::run_cypress_test(
+                    app.clone(),
+                    state,
+                    arg_str(&args, &["runId", "run_id"]),
+                    arg_str(&args, &["testPath", "test_path"]),
+                    arg_str(&args, &["outputDir", "output_dir"]),
+                    arg_opt_str(&args, &["logsPath", "logs_path"]),
+                    arg_opt_str(&args, &["browser"]),
+                    arg_opt_str(&args, &["cypressArgs", "cypress_args"]),
+                    arg_opt_str(&args, &["workingDir", "working_dir"]),
+                )
+                .await,
+            )
+        }
+        "run_selenium_test" => {
+            let state = app.state::<crate::runner::TestState>();
+            to_json(
+                crate::runner::run_selenium_test(
+                    app.clone(),
+                    state,
+                    arg_str(&args, &["runId", "run_id"]),
+                    arg_str(&args, &["testPath", "test_path"]),
+                    arg_str(&args, &["outputDir", "output_dir"]),
+                    arg_opt_str(&args, &["logsPath", "logs_path"]),
+                    arg_opt_str(&args, &["browser"]),
+                    arg_opt_str(&args, &["seleniumArgs", "selenium_args"]),
+                    arg_opt_str(&args, &["workingDir", "working_dir"]),
+                )
+                .await,
+            )
+        }
+        "compile_and_send_rrt" => {
+            let state = app.state::<crate::runner::TestState>();
+            to_json(
+                crate::runner::compile_and_send_rrt(
+                    app.clone(),
+                    state,
+                    arg_str(&args, &["runId", "run_id"]),
+                    arg_opt_str(&args, &["testPath", "test_path"]),
+                    arg_str(&args, &["outputDir", "output_dir"]),
+                    arg_opt_str(&args, &["logsPath", "logs_path"]),
+                    arg_opt_str(&args, &["device"]),
+                    arg_opt_str(&args, &["deviceModel", "device_model"]),
+                    arg_opt_str(&args, &["androidVersion", "android_version"]),
+                    arg_opt_str(&args, &["workingDir", "working_dir"]),
+                    arg_opt_str_vec(&args, &["selectedTests", "selected_tests"]),
+                    arg_opt_str(&args, &["argumentsFile", "arguments_file"]),
+                    arg_opt_bool(&args, &["timestampOutputs", "timestamp_outputs"]),
+                )
+                .await,
+            )
+        }
+        "get_robot_test_cases" => to_json(
+            crate::runner::get_robot_test_cases(arg_str(&args, &["path"])).await,
+        ),
+
+        // ---- XML Parser & Execution History ----
+        "parse_robot_xml" => to_json(
+            crate::xml_parser::parse_robot_xml(app, arg_str(&args, &["xmlPath", "xml_path"])).await,
+        ),
+        "get_node_children" => to_json(
+            crate::xml_parser::get_node_children(
+                arg_str(&args, &["dbPath", "db_path"]),
+                arg_str(&args, &["parentId", "parent_id"]),
+            )
+            .await,
+        ),
+        "get_execution_failures" => to_json(
+            crate::xml_parser::get_execution_failures(arg_str(&args, &["dbPath", "db_path"])).await,
+        ),
+        "save_node_ai_analysis" => to_json(
+            crate::xml_parser::save_node_ai_analysis(
+                arg_str(&args, &["dbPath", "db_path"]),
+                arg_str(&args, &["nodeId", "node_id"]),
+                arg_str(&args, &["analysis"]),
+            )
+            .await,
+        ),
+        "get_node_ai_analysis" => to_json(
+            crate::xml_parser::get_node_ai_analysis(
+                arg_str(&args, &["dbPath", "db_path"]),
+                arg_str(&args, &["nodeId", "node_id"]),
+            )
+            .await,
+        ),
+        "save_test_summary" => to_json(
+            crate::logs::save_test_summary(
+                arg_str(&args, &["xmlPath", "xml_path"]),
+                arg_str(&args, &["summary"]),
+                arg_opt_str(&args, &["customPath", "custom_path"]),
+            )
+            .await,
+        ),
+        "open_log_folder" => to_json(crate::logs::open_log_folder(arg_str(&args, &["path"]))),
+        "open_path" => to_json(crate::logs::open_path(arg_str(&args, &["path"]))),
+
+        // ---- Spec Runner ----
+        "find_spec_directories" => to_json(
+            crate::spec_runner::find_spec_directories(
+                arg_str(&args, &["rootPath", "root_path"]),
+                arg_opt_str(&args, &["baseSpecsDir", "base_specs_dir"]),
+            )
+            .await,
+        ),
+        "read_spec_file" => to_json(
+            crate::spec_runner::read_spec_file(arg_str(&args, &["filePath", "file_path"])).await,
+        ),
+        "write_spec_file" => to_json(
+            crate::spec_runner::write_spec_file(
+                arg_str(&args, &["filePath", "file_path"]),
+                arg_str(&args, &["content"]),
+            )
+            .await,
+        ),
+        "save_spec_evidence_screenshot" => to_json(
+            crate::spec_runner::save_spec_evidence_screenshot(
+                arg_str(&args, &["targetDir", "target_dir"]),
+                arg_str(&args, &["filename"]),
+                arg_str(&args, &["base64Data", "base64_data"]),
+            )
+            .await,
+        ),
+
+        // ---- Filesystem, Images & App Reports ----
+        "list_directory" => to_json(crate::files::list_directory(arg_opt_str(&args, &["path"]))),
+        "list_directory_recursive" => to_json(crate::files::list_directory_recursive(arg_str(&args, &["path"]))),
+        "save_file" => to_json(crate::files::save_file(
+            arg_str(&args, &["path"]),
+            arg_str(&args, &["content"]),
+            arg_bool(&args, &["append"], false),
+        )),
+        "read_file" => to_json(crate::files::read_file(arg_str(&args, &["path"]))),
+        "read_file_tail" => to_json(crate::files::read_file_tail(
+            arg_str(&args, &["path"]),
+            arg_u64(&args, &["maxBytes", "max_bytes"]).unwrap_or(65536),
+        )),
+        "read_image_base64" => to_json(crate::files::read_image_base64(arg_str(&args, &["path"]))),
+        "read_compressed_image_base64" => to_json(crate::files::read_compressed_image_base64(
+            arg_str(&args, &["path"]),
+            arg_u32(&args, &["maxWidth", "max_width"]),
+            arg_u32(&args, &["maxHeight", "max_height"]),
+        )),
+        "save_image" => to_json(crate::files::save_image(
+            arg_str(&args, &["path"]),
+            arg_u8_vec(&args, &["content"]),
+        )),
+        "resolve_test_path" => to_json(crate::files::resolve_test_path(
+            arg_str(&args, &["root"]),
+            arg_str(&args, &["name"]),
+        )),
+        "fs_exists" => Ok(json!(crate::files::fs_exists(arg_str(&args, &["path"])))),
+        "fs_mkdir" => to_json(crate::files::fs_mkdir(arg_str(&args, &["path"]))),
+        "fs_write_text_file" => to_json(crate::files::fs_write_text_file(
+            arg_str(&args, &["path"]),
+            arg_str(&args, &["content"]),
+        )),
+        "fs_read_text_file" => to_json(crate::files::fs_read_text_file(arg_str(&args, &["path"]))),
+        "fs_remove_file" => to_json(crate::files::fs_remove_file(arg_str(&args, &["path"]))),
+        "fs_read_dir_names" => to_json(crate::files::fs_read_dir_names(arg_str(&args, &["path"]))),
+        "save_app_report" => to_json(crate::files::save_app_report(
+            arg_str(&args, &["filename"]),
+            arg_str(&args, &["content"]),
+        )),
+        "delete_app_report" => to_json(crate::files::delete_app_report(arg_str(&args, &["path"]))),
+        "get_folder_size" => to_json(crate::system::get_folder_size(arg_str(&args, &["path"])).await),
+
+        // ---- Git ----
+        "get_git_status" => to_json(
+            crate::git::get_git_status(arg_str(&args, &["repoPath", "repo_path"])).await,
+        ),
+        "git_stage_file" => to_json(
+            crate::git::git_stage_file(
+                arg_str(&args, &["repoPath", "repo_path"]),
+                arg_str(&args, &["filePath", "file_path"]),
+            )
+            .await,
+        ),
+        "git_unstage_file" => to_json(
+            crate::git::git_unstage_file(
+                arg_str(&args, &["repoPath", "repo_path"]),
+                arg_str(&args, &["filePath", "file_path"]),
+            )
+            .await,
+        ),
+        "git_commit" => to_json(
+            crate::git::git_commit(
+                arg_str(&args, &["repoPath", "repo_path"]),
+                arg_str(&args, &["message"]),
+            )
+            .await,
+        ),
+        "git_push" => to_json(
+            crate::git::git_push(arg_str(&args, &["repoPath", "repo_path"])).await,
+        ),
+        "git_fetch" => to_json(
+            crate::git::git_fetch(arg_str(&args, &["repoPath", "repo_path"])).await,
+        ),
+        "git_pull" => to_json(
+            crate::git::git_pull(arg_str(&args, &["repoPath", "repo_path"])).await,
+        ),
+
+        // ---- Environment Setup, Appium Terminals & Ngrok ----
+        "check_environment" => to_json(
+            crate::env_setup::check_environment(arg_str(&args, &["projectPath", "project_path"])).await,
+        ),
+        "create_venv" => to_json(
+            crate::env_setup::create_venv(app, arg_str(&args, &["projectPath", "project_path"])).await,
+        ),
+        "install_requirements" => to_json(
+            crate::env_setup::install_requirements(
+                app,
+                arg_str(&args, &["projectPath", "project_path"]),
+                arg_str(&args, &["requirementsFile", "requirements_file"]),
+            )
+            .await,
+        ),
+        "open_appium_log_terminal" => to_json(crate::appium::open_appium_log_terminal(app)),
+        "start_appium_in_terminal" => to_json(crate::appium::start_appium_in_terminal(
+            arg_opt_str(&args, &["host"]).unwrap_or_else(|| "127.0.0.1".into()),
+            arg_u32(&args, &["port"]).unwrap_or(4723),
+            arg_opt_str(&args, &["basePath", "base_path"]).unwrap_or_else(|| "/".into()),
+            arg_opt_str(&args, &["args"]).unwrap_or_default(),
+        )),
+        "start_ngrok" => {
+            let state = app.state::<crate::ngrok::NgrokState>();
+            to_json(
+                crate::ngrok::start_ngrok(
+                    state,
+                    arg_u32(&args, &["port"]).unwrap_or(4723) as u16,
+                    arg_opt_str(&args, &["token"]),
+                )
+                .await,
+            )
+        }
+        "stop_ngrok" => {
+            let state = app.state::<crate::ngrok::NgrokState>();
+            to_json(crate::ngrok::stop_ngrok(state).await)
+        }
+
+        // ---- Remaining Companion, Stats, Logcat & Package Commands ----
+        "companion_http_request" => to_json(
+            crate::companion::companion_http_request(
+                app,
+                arg_str(&args, &["device"]),
+                arg_str(&args, &["method"]),
+                arg_str(&args, &["endpoint"]),
+                arg_opt_str(&args, &["body"]),
+            )
+            .await,
+        ),
+        "fetch_companion_artifacts" => to_json(
+            crate::companion::fetch_companion_artifacts(
+                app,
+                arg_u32(&args, &["port"]).map(|p| p as u16),
+                arg_opt_str(&args, &["device"]),
+            )
+            .await,
+        ),
+        "fetch_companion_fleet_peers" => to_json(
+            crate::companion::fetch_companion_fleet_peers(
+                app,
+                arg_u32(&args, &["port"]).map(|p| p as u16),
+                arg_opt_str(&args, &["device"]),
+            )
+            .await,
+        ),
+        "push_companion_payload" => to_json(
+            crate::companion::push_companion_payload(
+                app,
+                arg_u32(&args, &["port"]).map(|p| p as u16),
+                arg_str(&args, &["payload"]),
+                arg_opt_str(&args, &["device"]),
+            )
+            .await,
+        ),
+        "get_companion_frame_delta" => to_json(
+            crate::adb::stats::get_companion_frame_delta(app, arg_str(&args, &["device"])).await,
+        ),
+        "check_ui_change" => to_json(
+            crate::adb::logcat::check_ui_change(
+                app,
+                arg_str(&args, &["device"]),
+                arg_str(&args, &["lastFocus", "last_focus"]),
+            )
+            .await,
+        ),
+        "start_process_monitor_stream" => {
+            let state = app.state::<crate::adb::stats::PerformanceState>();
+            to_json(
+                crate::adb::stats::start_process_monitor_stream(
+                    app.clone(),
+                    state,
+                    arg_str(&args, &["device"]),
+                    arg_u64(&args, &["intervalMs", "interval_ms"]).unwrap_or(3000),
+                )
+                .await,
+            )
+        }
+        "stop_process_monitor_stream" => {
+            let state = app.state::<crate::adb::stats::PerformanceState>();
+            to_json(
+                crate::adb::stats::stop_process_monitor_stream(state, arg_str(&args, &["device"])).await,
+            )
+        }
+        "get_app_icon" => to_json(
+            crate::adb::packages::get_app_icon(
+                app,
+                arg_str(&args, &["device"]),
+                arg_str(&args, &["package"]),
+            )
+            .await,
+        ),
+        "install_package" => to_json(
+            crate::adb::packages::install_package(
+                app,
+                arg_str(&args, &["device"]),
+                arg_str(&args, &["path"]),
+                arg_opt_bool(&args, &["reinstall"]),
+                arg_opt_bool(&args, &["downgrade"]),
+                arg_opt_bool(&args, &["grantPermissions", "grant_permissions"]),
+                arg_opt_bool(&args, &["allowTest", "allow_test"]),
+                arg_opt_bool(&args, &["installSdcard", "install_sdcard"]),
+            )
+            .await,
+        ),
+
+        // ---- Web Inspector & Recording ----
+        "send_web_input" => to_json(
+            crate::inspector::send_web_input(
+                app,
+                arg_str(&args, &["actionType", "action_type"]),
+                arg_i32(&args, &["x"], 0),
+                arg_i32(&args, &["y"], 0),
+                arg_opt_i32(&args, &["endX", "end_x"]),
+                arg_opt_i32(&args, &["endY", "end_y"]),
+                arg_opt_str(&args, &["webUrl", "web_url"]),
+            )
+            .await,
+        ),
+        "save_web_screenshot" => to_json(
+            crate::inspector::save_web_screenshot(
+                app,
+                arg_str(&args, &["deviceId", "device_id", "device"]),
+                arg_str(&args, &["path"]),
+            )
+            .await,
+        ),
+        "start_web_recording" => to_json(crate::inspector::start_web_recording(app).await),
+        "stop_web_recording" => to_json(
+            crate::inspector::stop_web_recording(arg_str(&args, &["outputPath", "output_path"])).await,
+        ),
+
+        // ---- AI Context, Local CLIs, Telemetry & System ----
+        "get_ai_context" => {
+            let ctx_val = args
+                .get("contextType")
+                .or_else(|| args.get("context_type"))
+                .cloned()
+                .ok_or_else(|| "Missing contextType parameter".to_string())?;
+            let context_type: crate::ai_context::AiContextType =
+                serde_json::from_value(ctx_val).map_err(|e| format!("Invalid contextType: {}", e))?;
+            let params_val = args.get("params").cloned().unwrap_or_else(|| json!({}));
+            let params: crate::ai_context::AiContextParams =
+                serde_json::from_value(params_val).map_err(|e| format!("Invalid params: {}", e))?;
+            to_json(crate::ai_context::get_ai_context(app, context_type, params).await)
+        }
+        "call_claude_code_cli" => to_json(
+            crate::ai::call_claude_code_cli(
+                arg_str(&args, &["prompt"]),
+                arg_str(&args, &["projectRoot", "project_root"]),
+                arg_opt_str(&args, &["token"]),
+                arg_opt_str(&args, &["imageBase64", "image_base_64"]),
+                arg_opt_str_vec(&args, &["allowedTools", "allowed_tools"]),
+                arg_opt_str(&args, &["jsonSchema", "json_schema"]),
+                arg_opt_str(&args, &["resumeSessionId", "resume_session_id"]),
+            )
+            .await,
+        ),
+        "call_antigravity_cli" => to_json(
+            crate::ai::call_antigravity_cli(
+                arg_str(&args, &["prompt"]),
+                arg_str(&args, &["projectRoot", "project_root"]),
+                arg_opt_str(&args, &["apiKey", "api_key"]),
+                arg_opt_str(&args, &["systemInstruction", "system_instruction"]),
+                arg_opt_str(&args, &["imageBase64", "image_base_64"]),
+                arg_opt_str(&args, &["jsonSchema", "json_schema"]),
+                arg_opt_str(&args, &["resumeSessionId", "resume_session_id"]),
+            )
+            .await,
+        ),
+        "dispatch_telemetry_event" => {
+            let headers: Option<HashMap<String, String>> = args
+                .get("headers")
+                .and_then(|v| serde_json::from_value(v.clone()).ok());
+            let payload = args.get("payload").cloned().unwrap_or(Value::Null);
+            to_json(
+                crate::telemetry_dispatcher::dispatch_telemetry_event(
+                    arg_str(&args, &["endpointUrl", "endpoint_url"]),
+                    headers,
+                    payload,
+                )
+                .await,
+            )
+        }
+        "sync_workspace_permissions" => to_json(
+            crate::system::sync_workspace_permissions(
+                arg_opt_str_vec(&args, &["paths", "_paths"]).unwrap_or_default(),
+            )
+            .await,
+        ),
+        "toggle_wakelock" => {
+            let state = app.state::<crate::system::WakelockState>();
+            to_json(crate::system::toggle_wakelock(
+                state,
+                arg_bool(&args, &["enabled"], false),
+            ))
+        }
+        "greet" => Ok(json!(format!(
+            "Hello, {}! You've been greeted from Rust!",
+            arg_str(&args, &["name"])
+        ))),
+
         _ => Err(format!("Bridge command '{}' is not mapped yet.", cmd)),
     }
 }
@@ -931,7 +1526,7 @@ async fn handle_client(
             }
         };
 
-        let response = match dispatch_bridge_command(app, &req.cmd, req.args).await {
+        let response = match dispatch_bridge_command(app, event_tx.clone(), &req.cmd, req.args).await {
             Ok(data) => json!({ "ok": true, "data": data }).to_string(),
             Err(error) => json!({ "ok": false, "error": error }).to_string(),
         };

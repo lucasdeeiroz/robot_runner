@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '@/lib/transport';
 import { Modal } from './Modal';
 import { AiResponse } from '../molecules/AiResponse';
 import { toast } from 'sonner';

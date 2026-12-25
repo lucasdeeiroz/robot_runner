@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '@/lib/transport';
 import { ScreenMap, UIElementMap } from '@/lib/types';
 import { AIGenerationType, AutonomousActionResponse } from './gemini';
 import { getExplorationPrompt, formatExistingMaps, getRefinedTestCasesPrompt, getRefinedPBIPrompt, getRefinedImprovementPrompt, getRefinedBugPrompt, getRefinedRobotScriptPrompt, getFlowchartLayoutPrompt, getQAAssistantWrapper, getExecutionSummaryPrompt, getAutonomousAgentPrompt } from "./prompts";

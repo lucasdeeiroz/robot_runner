@@ -7,7 +7,7 @@ import { askAgent } from '@/lib/ai/agentService';
 import { AgentAction } from '@/lib/ai/agentProtocol';
 import ReactMarkdown from 'react-markdown';
 import { feedback } from '@/lib/feedback';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '@/lib/transport';
 import { listScreenMaps } from '@/lib/dashboard/mapperPersistence';
 import { useDevices } from '@/lib/deviceStore';
 import { useFileSave } from '@/hooks/useFileSave';

@@ -21,12 +21,16 @@ export function getTransportMode(): TransportMode {
     return webUsbAdb.isSupported() ? "webusb" : "web-readonly";
 }
 
-// Browser-local storage commands that should remain local to the web browser even when Bridge is active
-const WEB_LOCAL_STORAGE_COMMANDS = new Set([
+// Browser-local settings & secret commands that always stay scoped to the browser even when Bridge is active
+const WEB_BROWSER_ONLY_COMMANDS = new Set([
     "get_portable_settings",
     "save_portable_settings",
     "encrypt_secret",
     "decrypt_secret",
+]);
+
+// Filesystem commands that stay in browser VFS only when targeting virtual "web-maps/*" paths
+const WEB_VFS_COMMANDS = new Set([
     "fs_exists",
     "fs_mkdir",
     "fs_write_text_file",
@@ -36,10 +40,19 @@ const WEB_LOCAL_STORAGE_COMMANDS = new Set([
     "save_file",
 ]);
 
+function shouldStayBrowserLocal(cmd: string, args?: Record<string, unknown>): boolean {
+    if (WEB_BROWSER_ONLY_COMMANDS.has(cmd)) return true;
+    if (WEB_VFS_COMMANDS.has(cmd)) {
+        const pathArg = typeof args?.path === "string" ? args.path : "";
+        return pathArg.startsWith("web-maps/") || pathArg === "web-maps";
+    }
+    return false;
+}
+
 /**
  * Hybrid command invoker (3-tier adapter):
  * 1. Desktop (installable/portable Tauri): direct Tauri IPC pass-through (zero overhead).
- * 2. Web + Local Bridge: authenticated loopback HTTP/SSE bridge to local Rust backend (100% parity).
+ * 2. Web + Local Bridge: authenticated loopback HTTP/SSE bridge to local Rust backend (full parity).
  * 3. Web + WebUSB ADB: direct browser WebUSB ADB + Companion socket + localStorage (zero install).
  */
 export async function invoke<T = unknown>(
@@ -49,7 +62,7 @@ export async function invoke<T = unknown>(
     if (isTauri()) {
         return tauriInvoke<T>(cmd, args);
     }
-    if (localBridge.isConnected() && !WEB_LOCAL_STORAGE_COMMANDS.has(cmd)) {
+    if (localBridge.isConnected() && !shouldStayBrowserLocal(cmd, args)) {
         try {
             return await localBridge.invoke<T>(cmd, args);
         } catch (err) {

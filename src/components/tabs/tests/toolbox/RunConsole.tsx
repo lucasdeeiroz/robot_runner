@@ -3,7 +3,7 @@ import { Virtuoso, VirtuosoHandle } from "react-virtuoso";
 import clsx from "clsx";
 import { useTranslation } from "react-i18next";
 import { Star, Eye, EyeOff, Terminal, X, FolderOpen, Bot, Play, Pause, RefreshCw, Columns2 } from "lucide-react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/transport";
 import { parseXmlBackground, invalidateCache } from "@/lib/xmlParseCache";
 import { parseHeuristicLogs } from "@/lib/heuristicParser";
 import { LogNode, LinearNode } from "@/lib/robotParser";
