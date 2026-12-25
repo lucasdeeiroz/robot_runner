@@ -291,7 +291,7 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
 
     const minVersionValue = getString('min_app_version');
     const isUpdateCheckEnabled = isFeatureEnabled('min_app_version') || semver.valid(minVersionValue) !== null;
-    const isUpdateRequired = !!(isUpdateCheckEnabled && pkg.version && minVersionValue && semver.valid(minVersionValue) && semver.lt(pkg.version, minVersionValue));
+    const isUpdateRequired = isTauriRuntime() && !!(isUpdateCheckEnabled && pkg.version && minVersionValue && semver.valid(minVersionValue) && semver.lt(pkg.version, minVersionValue));
 
     return (
         <div className="flex flex-col gap-6 sm:gap-10 pb-8 sm:pb-12 pt-2 sm:pt-4">

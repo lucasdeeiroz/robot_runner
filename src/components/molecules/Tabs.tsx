@@ -70,6 +70,7 @@ export const Tabs = ({
                         onClick={() => onChange(tab.id)}
                         className={twMerge(
                             itemBase,
+                            !tab.label && "px-2 py-2",
                             // Only apply flex-1 for horizontal pills to spread them (Removed per user request for left-alignment)
                             // variant === 'pills' && orientation === 'horizontal' && "flex-1 justify-center", // OLD
                             variant === 'pills' && orientation === 'horizontal' && "justify-center bg-transparent shadow-none",

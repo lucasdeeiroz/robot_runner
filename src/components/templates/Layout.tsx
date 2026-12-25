@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { Sidebar } from '../organisms/Sidebar';
+import { Sidebar, MobileTopBar, MobileBottomNav } from '../organisms/Sidebar';
 import { PresentationPanel } from '../organisms/presentation/PresentationPanel';
 import { AiAgentPanel } from '../organisms/AiAgentPanel';
 import { useSettings } from "@/lib/settings";
@@ -51,13 +51,15 @@ export function Layout({ children, activePage, onNavigate }: LayoutProps) {
                     </motion.div>
                 )}
             </AnimatePresence>
+            <MobileTopBar onNavigate={onNavigate} />
             <Sidebar activePage={activePage} onNavigate={onNavigate} />
             <main
-                className="flex-1 min-w-0 min-h-0 h-full overflow-y-auto overflow-x-hidden transition-colors duration-300 px-3 pt-3 pb-24 md:px-6 md:pt-6 md:pb-0 custom-scrollbar"
+                className="flex-1 min-w-0 min-h-0 h-full overflow-y-auto overflow-x-hidden transition-colors duration-300 px-3 pt-3 pb-4 md:px-6 md:pt-6 md:pb-0 custom-scrollbar"
                 style={{ backgroundColor: 'var(--bg-app)' }}
             >
                 {children}
             </main>
+            <MobileBottomNav activePage={activePage} onNavigate={onNavigate} />
             <IncomingSnippetModal
                 snippetData={incomingSnippet}
                 onClose={clearIncomingSnippet}

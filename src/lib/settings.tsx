@@ -1118,6 +1118,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
 
     const checkForAppUpdate = async (manual: boolean = false) => {
+        // Web edition is always served from the latest deployed build; Desktop updater does not apply
+        if (!isTauriRuntime()) return;
+
         // If we already have info and it's not a manual check, skip
         if (updateInfo && !manual) return;
 

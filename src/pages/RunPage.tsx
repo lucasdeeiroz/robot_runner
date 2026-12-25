@@ -184,6 +184,7 @@ export function RunPage({ onNavigate, initialTab }: RunPageProps) {
                             showBattery={true}
                             onConnect={() => connectCompanion(true, true)}
                             onLaunch={launchCompanion}
+                            className="hidden sm:inline-flex"
                         />
                     ) : undefined
                 }
