@@ -2,14 +2,16 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { 
   User, 
   onAuthStateChanged, 
-  signInWithCredential, 
+  signInWithCredential,
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   GoogleAuthProvider, 
   signOut as firebaseSignOut 
 } from 'firebase/auth';
 import { auth } from './firebase';
 import { feedback } from './feedback';
-import { invoke } from '@tauri-apps/api/core';
-import { listen } from '@tauri-apps/api/event';
+import { invoke, isTauriRuntime, listen } from '@/lib/transport';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { setUserTargeting } from './remoteConfig';
 
@@ -44,9 +46,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setLoading(false);
     }, 10000);
 
+    // Complete any pending Firebase redirect sign-in on Web / Mobile browsers
+    if (!isTauriRuntime()) {
+      void getRedirectResult(auth)
+        .then((result) => {
+          if (result?.user) {
+            localStorage.removeItem('skippedLogin');
+            setSkippedLogin(false);
+            feedback.toast.success('auth.login_success');
+          }
+        })
+        .catch((err: any) => {
+          console.error('[Auth] Redirect login failed:', err);
+          if (err?.code === 'auth/unauthorized-domain') {
+            feedback.toast.raw.error(`Domain "${window.location.hostname}" is not authorized in Firebase Authentication.`);
+          } else {
+            feedback.toast.error('auth.login_error');
+          }
+        });
+    }
+
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       clearTimeout(safetyTimer);
       setUser(user);
+      if (user) {
+        localStorage.removeItem('skippedLogin');
+        setSkippedLogin(false);
+      }
       
       const isSkipped = localStorage.getItem('skippedLogin') === 'true';
       if (!user && isSkipped) {
@@ -71,6 +97,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     setLoginLoading(true);
     try {
+      // Web Mode: use Firebase Web Auth directly (popup with automatic redirect fallback on mobile)
+      if (!isTauriRuntime()) {
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+        try {
+          await signInWithPopup(auth, provider);
+          localStorage.removeItem('skippedLogin');
+          setSkippedLogin(false);
+          feedback.toast.success('auth.login_success');
+        } catch (popupErr: any) {
+          const code = popupErr?.code || '';
+          if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+            return;
+          }
+          if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+            await signInWithRedirect(auth, provider);
+            return;
+          }
+          if (code === 'auth/unauthorized-domain') {
+            feedback.toast.raw.error(`Domain "${window.location.hostname}" is not authorized in Firebase Authentication.`);
+            return;
+          }
+          throw popupErr;
+        }
+        return;
+      }
+
       console.log("Starting External Browser Auth Flow...");
       
       // 1. Set up listeners for the Rust loopback server events

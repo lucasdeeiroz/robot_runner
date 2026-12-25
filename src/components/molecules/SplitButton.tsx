@@ -110,8 +110,8 @@ export function SplitButton({ primaryAction, secondaryActions, className, disabl
                     onClick={effectivePrimary.onClick}
                     disabled={disabled || effectivePrimary.disabled}
                     className={clsx(
-                        "h-full px-4 text-sm font-medium text-on-error bg-transparent hover:bg-transparent shadow-none flex items-center gap-2 rounded-l-2xl outline-none",
-                        showDropdown ? "pr-2" : "rounded-r-2xl pr-4",
+                        "h-full px-2.5 sm:px-4 text-xs sm:text-sm font-medium text-on-error bg-transparent hover:bg-transparent shadow-none flex items-center gap-1.5 sm:gap-2 rounded-l-2xl outline-none whitespace-nowrap",
+                        showDropdown ? "pr-2" : "rounded-r-2xl pr-2.5 sm:pr-4",
                         disabled && "opacity-50 cursor-not-allowed"
                     )}
                 >

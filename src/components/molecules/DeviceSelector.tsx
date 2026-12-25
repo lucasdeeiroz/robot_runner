@@ -70,7 +70,7 @@ export function DeviceSelector({
             <div
                 className={clsx(
                     "flex items-center gap-2 bg-surface rounded-2xl border border-outline-variant/30 shadow-sm cursor-pointer hover:bg-surface-variant/30 transition-all select-none overflow-hidden",
-                    showFull ? "px-3 py-1" : "p-1.5"
+                    showFull ? "px-2 sm:px-3 py-1" : "p-1.5"
                 )}
                 onClick={(e) => {
                     e.stopPropagation();
@@ -89,7 +89,7 @@ export function DeviceSelector({
 
                 {showFull && (
                     <>
-                        <div className="w-32 sm:w-48 text-xs sm:text-sm font-medium text-on-surface/80 truncate flex items-center gap-1.5">
+                        <div className="w-auto max-w-[96px] sm:max-w-none sm:w-48 text-xs sm:text-sm font-medium text-on-surface/80 truncate flex items-center gap-1.5">
                             {isWeb ? (
                                 (() => {
                                     const isWebBrowser = (id: string | null) => 
@@ -119,6 +119,7 @@ export function DeviceSelector({
                                 size="icon"
                                 onClick={(e) => { e.stopPropagation(); loadDevices(); }}
                                 title={t('run_tab.device.refresh')}
+                                className="h-7 w-7 sm:h-8 sm:w-8 shrink-0"
                             >
                                 {!loadingDevices ? <RefreshCw size={14} /> : <div className="animate-spin rounded-full h-3.5 w-3.5 border-b-2 border-primary"></div>}
                             </Button>

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { exportMapperData, importMapperData } from '@/lib/dashboard/mapperPersistence';
 import { feedback } from '@/lib/feedback';
 import { save, open } from '@tauri-apps/plugin-dialog';
+import { invoke, isTauriRuntime } from '@/lib/transport';
 // import { toPng } from 'html-to-image'; // Removed in favor of dynamic toBlob
 import { useSettings } from '@/lib/settings';
 
@@ -99,28 +100,53 @@ export function FlowchartModal({ isOpen, onClose, maps = [], onEditScreen, onRef
     }, [maps, filterTag]);
 
     const handleImport = async () => {
-        const selected = await open({ filters: [{ name: 'JSON', extensions: ['json'] }] });
-        if (selected) {
-            try {
+        try {
+            let content = '';
+            if (!isTauriRuntime()) {
+                const picked = await new Promise<File | null>((resolve) => {
+                    const input = document.createElement('input');
+                    input.type = 'file';
+                    input.accept = '.json,application/json';
+                    input.onchange = () => resolve(input.files?.[0] ?? null);
+                    input.oncancel = () => resolve(null);
+                    input.click();
+                });
+                if (!picked) return;
+                content = await picked.text();
+            } else {
+                const selected = await open({ filters: [{ name: 'JSON', extensions: ['json'] }] });
+                if (!selected) return;
                 const { readTextFile } = await import('@tauri-apps/plugin-fs');
-                const content = await readTextFile(selected as string);
-                await importMapperData(activeProfileId, content, settings.paths?.mappings);
-                feedback.toast.success(t('mapper.flowchart.import_success'));
-                if (onRefresh) onRefresh();
-            } catch (error) { feedback.toast.error(t('mapper.flowchart.import_error')); }
-        }
+                content = await readTextFile(selected as string);
+            }
+            await importMapperData(activeProfileId, content, settings.paths?.mappings);
+            feedback.toast.success(t('mapper.flowchart.import_success'));
+            if (onRefresh) onRefresh();
+        } catch (error) { feedback.toast.error(t('mapper.flowchart.import_error')); }
     };
 
     const handleExport = async () => {
-        const path = await save({ filters: [{ name: 'JSON', extensions: ['json'] }], defaultPath: 'mapper_backup.json' });
-        if (path) {
-            try {
-                const { invoke } = await import('@tauri-apps/api/core');
-                const content = await exportMapperData(activeProfileId, settings.paths?.mappings);
+        try {
+            const content = await exportMapperData(activeProfileId, settings.paths?.mappings);
+            if (!isTauriRuntime()) {
+                const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'mapper_backup.json';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+                feedback.toast.success(t('mapper.flowchart.export_success'));
+                return;
+            }
+            const path = await save({ filters: [{ name: 'JSON', extensions: ['json'] }], defaultPath: 'mapper_backup.json' });
+            if (path) {
                 await invoke('fs_write_text_file', { path: path, content: content });
                 feedback.toast.success(t('mapper.flowchart.export_success'));
-            } catch (error) { feedback.toast.error(t('mapper.flowchart.export_error')); }
-        }
+            }
+        } catch (error) { feedback.toast.error(t('mapper.flowchart.export_error')); }
     };
 
     const handleExportImage = async () => {
@@ -314,7 +340,7 @@ export function FlowchartModal({ isOpen, onClose, maps = [], onEditScreen, onRef
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    className="fixed inset-0 z-[150000] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+                    className="fixed inset-0 z-[150000] flex items-center justify-center p-1.5 sm:p-4 bg-black/50 backdrop-blur-sm"
                 >
                     <motion.div
                         ref={contentRef}
@@ -322,7 +348,7 @@ export function FlowchartModal({ isOpen, onClose, maps = [], onEditScreen, onRef
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.95, y: 10 }}
                         transition={{ type: "spring", stiffness: 350, damping: 25, mass: 1 }}
-                        className="relative bg-surface w-[90vw] h-[90vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-outline-variant/30"
+                        className="relative bg-surface w-[96vw] sm:w-[90vw] h-[94dvh] sm:h-[90vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-outline-variant/30"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <FlowchartHeader

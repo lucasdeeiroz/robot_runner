@@ -10,6 +10,7 @@ import { Section } from "@/components/organisms/Section";
 import { InfoCard } from "@/components/molecules/InfoCard";
 import { ExpressiveLoading } from "@/components/atoms/ExpressiveLoading";
 import { UpdateModal } from "@/components/organisms/UpdateModal";
+import { isTauriRuntime } from "@/lib/transport";
 import ReactMarkdown from 'react-markdown';
 
 
@@ -39,8 +40,9 @@ export function AboutPage({ onNavigate: _onNavigate }: AboutPageProps) {
     const [isChecking, setIsChecking] = useState(false);
     const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
 
-    // Check global state
-    const updateAvailable = updateInfo?.available || false;
+    // Check global state (Desktop-only; Web edition is always up to date)
+    const isDesktop = isTauriRuntime();
+    const updateAvailable = isDesktop && (updateInfo?.available || false);
 
     const handleCheckUpdate = async () => {
         if (isChecking) return;
@@ -89,52 +91,60 @@ export function AboutPage({ onNavigate: _onNavigate }: AboutPageProps) {
                             {t('about.long_description')}
                         </p>
                         <div className="mt-6 inline-flex flex-wrap items-center justify-center gap-2 px-3 py-2 sm:py-1.5 sm:pl-3 sm:pr-2 rounded-2xl bg-primary/10 border border-primary/20 text-primary dark:text-primary/80 text-sm font-medium max-w-full">
-                            <span className="text-xs text-on-surface-variant font-medium whitespace-nowrap">{t('about.update_channel')}:</span>
-                            <div className="w-28">
-                                <Select
-                                    value={settings.updateChannel || 'stable'}
-                                    onChange={(e) => {
-                                        const value = e.target.value;
-                                        if (value === 'stable' || value === 'beta' || value === 'alpha') {
-                                            updateSetting('updateChannel', value as UpdateChannel);
-                                        }
-                                    }}
-                                    containerClassName="!space-y-0"
-                                    className="!py-1 !px-2 !min-h-0 bg-transparent border-none shadow-none focus:ring-0 text-xs font-medium"
-                                    options={[
-                                        { value: 'stable', label: t('about.channel_stable') },
-                                        { value: 'beta', label: t('about.channel_beta') },
-                                        { value: 'alpha', label: t('about.channel_alpha') }
-                                    ]}
-                                />
-                            </div>
-                            <div className="hidden sm:block w-px h-3 bg-primary/20 mx-0.5" />
-                            <span>v{appVersion}</span>
-                            <div className="hidden sm:block w-px h-3 bg-primary/20 mx-0.5" />
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={handleCheckUpdate}
-                                disabled={isChecking}
-                                title={isChecking ? t('about.checking') : t('about.update_check')}
-                                className="p-1 h-auto rounded-2xl hover:bg-primary/10 text-primary dark:text-primary/80 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                {isChecking ? (
-                                    <ExpressiveLoading size="xsm" variant="circular" />
-                                ) : (
-                                    <RefreshCcw size={13} />
-                                )}
-                            </Button>
+                            {isDesktop ? (
+                                <>
+                                    <span className="text-xs text-on-surface-variant font-medium whitespace-nowrap">{t('about.update_channel')}:</span>
+                                    <div className="w-28">
+                                        <Select
+                                            value={settings.updateChannel || 'stable'}
+                                            onChange={(e) => {
+                                                const value = e.target.value;
+                                                if (value === 'stable' || value === 'beta' || value === 'alpha') {
+                                                    updateSetting('updateChannel', value as UpdateChannel);
+                                                }
+                                            }}
+                                            containerClassName="!space-y-0"
+                                            className="!py-1 !px-2 !min-h-0 bg-transparent border-none shadow-none focus:ring-0 text-xs font-medium"
+                                            options={[
+                                                { value: 'stable', label: t('about.channel_stable') },
+                                                { value: 'beta', label: t('about.channel_beta') },
+                                                { value: 'alpha', label: t('about.channel_alpha') }
+                                            ]}
+                                        />
+                                    </div>
+                                    <div className="hidden sm:block w-px h-3 bg-primary/20 mx-0.5" />
+                                    <span>v{appVersion}</span>
+                                    <div className="hidden sm:block w-px h-3 bg-primary/20 mx-0.5" />
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={handleCheckUpdate}
+                                        disabled={isChecking}
+                                        title={isChecking ? t('about.checking') : t('about.update_check')}
+                                        className="p-1 h-auto rounded-2xl hover:bg-primary/10 text-primary dark:text-primary/80 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                        {isChecking ? (
+                                            <ExpressiveLoading size="xsm" variant="circular" />
+                                        ) : (
+                                            <RefreshCcw size={13} />
+                                        )}
+                                    </Button>
 
-                            {updateAvailable && (
-                                <Button
-                                    variant="primary"
-                                    size="sm"
-                                    onClick={() => setIsUpdateModalOpen(true)}
-                                    className="ml-2 h-6 px-2 py-0 text-[10px] rounded-2xl font-bold animate-pulse"
-                                >
-                                    {t('about.update_badge')}
-                                </Button>
+                                    {updateAvailable && (
+                                        <Button
+                                            variant="primary"
+                                            size="sm"
+                                            onClick={() => setIsUpdateModalOpen(true)}
+                                            className="ml-2 h-6 px-2 py-0 text-[10px] rounded-2xl font-bold animate-pulse"
+                                        >
+                                            {t('about.update_badge')}
+                                        </Button>
+                                    )}
+                                </>
+                            ) : (
+                                <span className="px-2 py-0.5 text-xs font-semibold">
+                                    Web Edition • v{appVersion}
+                                </span>
                             )}
                         </div>
                     </div>
@@ -263,12 +273,14 @@ export function AboutPage({ onNavigate: _onNavigate }: AboutPageProps) {
                     </div>
                 </div>
             </div>
-            <UpdateModal
-                isOpen={isUpdateModalOpen}
-                onClose={() => setIsUpdateModalOpen(false)}
-                assets={updateInfo?.assets || []}
-                latestVersion={updateInfo?.latestVersion || ''}
-            />
+            {isDesktop && (
+                <UpdateModal
+                    isOpen={isUpdateModalOpen}
+                    onClose={() => setIsUpdateModalOpen(false)}
+                    assets={updateInfo?.assets || []}
+                    latestVersion={updateInfo?.latestVersion || ''}
+                />
+            )}
         </div>
     );
 }

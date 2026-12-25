@@ -747,26 +747,28 @@ export function TestsSubTab({ selectedDevices, devices, onNavigate }: TestsSubTa
                     orientation={isNarrow ? "horizontal" : "vertical"}
                     className={clsx("shrink-0 gap-3 md:gap-6 justify-between", isNarrow ? "w-full" : "w-48")}
                     menus={
-                        <>
-                            <SelectionCounter />
-                            {hasRequirements && (
-                                <Button 
-                                    variant="outline" 
-                                    className="w-full text-xs font-bold border-primary/50 text-primary hover:bg-primary/10" 
-                                    onClick={() => window.dispatchEvent(new CustomEvent('open-env-manager'))}
-                                    title={t("env_setup.title", "Configurar Dependências (.venv)")}
-                                >
-                                    <Terminal size={14} className="mr-2" />
-                                    {isNarrow ? "" : t("env_setup.badge", "Dependências")}
-                                </Button>
-                            )}
-                            <div className="w-full h-px bg-outline-variant/30 my-2" />
-                        </>
+                        (!isNarrow || items.length > 0 || hasRequirements) ? (
+                            <>
+                                <SelectionCounter />
+                                {hasRequirements && (
+                                    <Button 
+                                        variant="outline" 
+                                        className="w-full text-xs font-bold border-primary/50 text-primary hover:bg-primary/10" 
+                                        onClick={() => window.dispatchEvent(new CustomEvent('open-env-manager'))}
+                                        title={t("env_setup.title", "Configurar Dependências (.venv)")}
+                                    >
+                                        <Terminal size={14} className="mr-2" />
+                                        {isNarrow ? "" : t("env_setup.badge", "Dependências")}
+                                    </Button>
+                                )}
+                                {!isNarrow && <div className="w-full h-px bg-outline-variant/30 my-2" />}
+                            </>
+                        ) : undefined
                     }
                     actions={
                         <SplitButton
                             variant="primary"
-                            className="w-full h-14"
+                            className={clsx(isNarrow ? "w-auto h-10" : "w-full h-14")}
                             placement="top"
                             primaryAction={{
                                 label: isLaunching ? launchStatus : (items.length === 0 ? t('tests.no_selection') : t('tests.run_selected')),

@@ -114,21 +114,24 @@ export function CompanionBadge({
 
     if (status === 'connected') {
         return (
-            <div className={clsx("inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-success/10 border border-success/30 text-success text-xs font-medium backdrop-blur-md shadow-sm select-none", className)}>
-                <span className="relative flex h-2 w-2">
+            <div
+                title={t('companion.connected', 'Companion Active')}
+                className={clsx("inline-flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-success/10 border border-success/30 text-success text-xs font-medium backdrop-blur-md shadow-sm select-none shrink-0", className)}
+            >
+                <span className="relative flex h-2 w-2 shrink-0">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75"></span>
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-success"></span>
                 </span>
-                <Rocket size={14} />
-                <span>{t('companion.connected', 'Companion Active')}</span>
+                <Rocket size={13} className="shrink-0" />
+                <span className="hidden sm:inline">{t('companion.connected', 'Companion Active')}</span>
                 {extraInfo !== undefined && (
-                    <span className="text-[10px] text-success/80 font-mono font-semibold ml-1">
+                    <span className="text-[10px] text-success/80 font-mono font-semibold">
                         ({extraInfo})
                     </span>
                 )}
                 {extraInfo === undefined && showBattery && deviceInfo?.battery?.level !== undefined && (
-                    <span className="text-[10px] text-success/80 font-semibold ml-1">
-                        ({deviceInfo.battery.level}%)
+                    <span className="text-[10px] text-success/80 font-semibold">
+                        {deviceInfo.battery.level}%
                     </span>
                 )}
             </div>
@@ -137,18 +140,24 @@ export function CompanionBadge({
 
     if (status === 'connecting') {
         return (
-            <div className={clsx("inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-primary/10 border border-primary/30 text-primary text-xs font-medium select-none", className)}>
-                <RefreshCcw size={14} className="animate-spin" />
-                <span>{t('companion.connecting', 'Connecting...')}</span>
+            <div
+                title={t('companion.connecting', 'Connecting...')}
+                className={clsx("inline-flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-primary/10 border border-primary/30 text-primary text-xs font-medium select-none shrink-0", className)}
+            >
+                <RefreshCcw size={13} className="animate-spin shrink-0" />
+                <span className="hidden sm:inline">{t('companion.connecting', 'Connecting...')}</span>
             </div>
         );
     }
 
     if (status === 'not_installed') {
         return (
-            <div className={clsx("inline-flex items-center gap-2 px-2.5 py-1 rounded-xl bg-surface-variant/30 border border-outline-variant/30 text-on-surface-variant text-xs select-none", className)}>
-                <AlertCircle size={13} className="text-warning" />
-                <span>{t('companion.not_installed', 'Companion Not Installed')}</span>
+            <div
+                title={t('companion.not_installed', 'Companion Not Installed')}
+                className={clsx("inline-flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1 rounded-xl bg-surface-variant/30 border border-outline-variant/30 text-on-surface-variant text-xs select-none shrink-0", className)}
+            >
+                <AlertCircle size={13} className="text-warning shrink-0" />
+                <span className="hidden sm:inline">{t('companion.not_installed', 'Companion Not Installed')}</span>
             </div>
         );
     }
