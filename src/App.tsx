@@ -313,7 +313,7 @@ function AppContent() {
               {/* RunPage - Kept mounted to preserve state */}
               {/* When active, it is relative to drive the container height. When not, it is absolute/hidden. */}
               <motion.div
-                className={clsx("flex flex-col w-full min-h-full px-4", activePage === 'run' ? "relative" : "absolute inset-0 pointer-events-none opacity-0 overflow-hidden")}
+                className={clsx("flex flex-col w-full min-h-full px-0 md:px-2", activePage === 'run' ? "relative" : "absolute inset-0 pointer-events-none opacity-0 overflow-hidden")}
                 initial={false}
                 animate={{
                   opacity: activePage === 'run' ? 1 : 0,
@@ -381,7 +381,12 @@ function AppContent() {
           </Layout>
           {settings.usageMode && <BackgroundToolCheckIndicator status={systemCheckStatus} />}
           <WebMirrorModal />
-          <Toaster richColors position="bottom-right" theme={settings.theme === 'dark' ? 'dark' : 'light'} />
+          <Toaster
+            richColors
+            position="bottom-right"
+            mobileOffset={{ bottom: 88 }}
+            theme={settings.theme === 'dark' ? 'dark' : 'light'}
+          />
         </SelectionProvider>
       </DeviceProvider>
     </TestSessionProvider>

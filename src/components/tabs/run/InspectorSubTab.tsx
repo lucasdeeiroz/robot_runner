@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Check, Scan, Home, ArrowLeft, Rows, X, Search, Pencil, Copy, ChevronDown, ChevronUp, Videotape, Download, RefreshCw } from 'lucide-react';
 import clsx from 'clsx';
-import { invoke } from '@/lib/transport';
+import { invoke, isTauriRuntime } from '@/lib/transport';
 import { useTranslation } from 'react-i18next';
 import { InspectorNode, generateXPath, findNodesByLocator, generateUiSelector } from '@/lib/inspectorUtils';
 import { feedback } from "@/lib/feedback";
@@ -78,6 +78,19 @@ export function InspectorSubTab({ selectedDevice, isActive, isTestRunning = fals
         }
 
         try {
+            if (!isTauriRuntime()) {
+                const blob = new Blob([xmlDump], { type: 'application/xml;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `ui_dump_${Date.now()}.xml`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+                feedback.toast.success(t('inspector.export_xml_success'));
+                return;
+            }
             const { save } = await import('@tauri-apps/plugin-dialog');
             const filePath = await save({
                 filters: [{
@@ -544,7 +557,7 @@ Parent Tag: ${selectedNode.parent?.tagName || 'N/A'}
     }
 
     return (
-        <div className="flex-1 min-h-[44rem] flex flex-col space-y-4">
+        <div className="flex-1 min-h-0 lg:min-h-[44rem] flex flex-col space-y-3 sm:space-y-4">
             <Section
                 title={t('inspector.title')}
                 icon={Scan}
@@ -612,8 +625,8 @@ Parent Tag: ${selectedNode.parent?.tagName || 'N/A'}
                 }
                 menus={
                     <div className={clsx(
-                        "flex items-center transition-all duration-300 ease-in-out",
-                        isSearchFocused ? "w-[28rem]" : "w-72"
+                        "flex items-center transition-all duration-300 ease-in-out max-w-full",
+                        isSearchFocused ? "w-full sm:w-[24rem] md:w-[28rem]" : "w-full sm:w-72"
                     )}>
                         <Input
                             placeholder={t('inspector.search.placeholder')}
@@ -644,8 +657,8 @@ Parent Tag: ${selectedNode.parent?.tagName || 'N/A'}
                 actions={null}
             />
 
-            <div className="flex-1 grid grid-cols-[auto_1fr] gap-2 min-h-0 overflow-hidden">
-                <div className="flex flex-col items-center justify-center overflow-hidden relative max-w-[30vw] rounded-2xl">
+            <div className="flex-1 flex flex-col lg:grid lg:grid-cols-[auto_1fr] gap-3 lg:gap-2 min-h-0 overflow-y-auto lg:overflow-hidden">
+                <div className="flex flex-col items-center justify-center overflow-hidden relative w-full lg:w-auto max-w-full lg:max-w-[30vw] min-h-[300px] max-h-[55dvh] lg:max-h-none rounded-2xl shrink-0">
                     <DeviceViewport
                         screenshot={screenshot}
                         rootNode={rootNode}
@@ -1187,7 +1200,7 @@ function NodeBreadcrumbs({ node, onSelect, onHover }: { node: InspectorNode, onS
                         >
                             {n.tagName === 'node' && n.attributes['class'] ? cleanTag(n.attributes['class']) : cleanTag(n.tagName)}
                             {n.attributes['resource-id'] && <span className="ml-1 text-primary dark:text-primary/80">resource-id="{n.attributes['resource-id'].split('/').pop()}"</span>}
-                            {!n.attributes['resource-id'] && n.attributes['content-desc'] && <span className="ml-1 text-on-success-container/10">content-desc="{n.attributes['content-desc'].substring(0, 15)}..."</span>}
+                            {!n.attributes['resource-id'] && n.attributes['content-desc'] && <span className="ml-1 text-success">content-desc="{n.attributes['content-desc'].substring(0, 15)}..."</span>}
                         </Button>
                     </div>
                 ))}

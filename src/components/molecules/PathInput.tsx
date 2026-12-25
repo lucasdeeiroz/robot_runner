@@ -46,8 +46,8 @@ export function PathInput({
     };
 
     return (
-        <div className="flex gap-2 items-end">
-            <div className="flex-1">
+        <div className="flex gap-2 items-end w-full min-w-0">
+            <div className="flex-1 min-w-0">
                 <Input
                     {...props}
                     value={value}

@@ -45,7 +45,7 @@ export function PresentationPanel() {
     };
 
     return (
-        <div className="w-80 h-full border-r border-outline-variant/30 flex flex-col bg-gradient-to-b from-surface to-surface-container select-none overflow-hidden relative group">
+        <div className="w-full md:w-80 h-full border-r border-outline-variant/30 flex flex-col bg-gradient-to-b from-surface to-surface-container select-none overflow-hidden relative group">
             {/* Background Decorative Element */}
             <div className="absolute top-[-10%] right-[-10%] w-64 h-64 bg-primary/5 rounded-full blur-3xl pointer-events-none" />
 

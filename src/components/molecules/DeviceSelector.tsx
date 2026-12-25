@@ -89,7 +89,7 @@ export function DeviceSelector({
 
                 {showFull && (
                     <>
-                        <div className="w-48 text-sm font-medium text-on-surface/80 truncate flex items-center gap-1.5">
+                        <div className="w-32 sm:w-48 text-xs sm:text-sm font-medium text-on-surface/80 truncate flex items-center gap-1.5">
                             {isWeb ? (
                                 (() => {
                                     const isWebBrowser = (id: string | null) => 
@@ -131,7 +131,7 @@ export function DeviceSelector({
             <AnimatePresence>
                 {isDeviceDropdownOpen && (
                     <StaggerContainer
-                        className="absolute top-full right-0 mt-2 w-72 bg-surface backdrop-blur-md border border-outline-variant/30 rounded-2xl shadow-xl p-2 z-50 flex flex-col gap-1"
+                        className="absolute top-full right-0 mt-2 w-[min(18rem,calc(100vw-2rem))] bg-surface backdrop-blur-md border border-outline-variant/30 rounded-2xl shadow-xl p-2 z-50 flex flex-col gap-1"
                         onClick={(e: React.MouseEvent) => e.stopPropagation()} // Prevent closing when clicking inside
                     >
                         {isWeb ? (

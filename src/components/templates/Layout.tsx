@@ -24,17 +24,17 @@ export function Layout({ children, activePage, onNavigate }: LayoutProps) {
 
     return (
         <div
-            className="flex h-screen overflow-hidden transition-colors duration-300 pb-4"
+            className="flex flex-col md:flex-row h-[100dvh] w-full overflow-hidden transition-colors duration-300 pb-0 md:pb-4 relative"
             style={{ backgroundColor: 'var(--bg-app-variant)', color: 'var(--text-app-variant)' }}
         >
             <AnimatePresence>
                 {settings.presentationEnabled && (
                     <motion.div
                         initial={{ width: 0, opacity: 0 }}
-                        animate={{ width: "19rem", opacity: 1 }}
+                        animate={{ width: "auto", opacity: 1 }}
                         exit={{ width: 0, opacity: 0 }}
-                        transition={{ duration: 0.5, ease: "easeInOut" }}
-                        className="overflow-hidden h-full flex-shrink-0"
+                        transition={{ duration: 0.35, ease: "easeInOut" }}
+                        className="fixed inset-0 z-50 md:static md:inset-auto md:z-auto overflow-hidden h-full flex-shrink-0 w-full md:w-[19rem]"
                     >
                         <PresentationPanel />
                     </motion.div>
@@ -42,10 +42,10 @@ export function Layout({ children, activePage, onNavigate }: LayoutProps) {
                 {settings.aiChatEnabled && isAskRaiEnabled && (
                     <motion.div
                         initial={{ width: 0, opacity: 0 }}
-                        animate={{ width: "24rem", opacity: 1 }} // w-96 is 24rem
+                        animate={{ width: "auto", opacity: 1 }}
                         exit={{ width: 0, opacity: 0 }}
-                        transition={{ duration: 0.5, ease: "easeInOut" }}
-                        className="overflow-hidden h-full flex-shrink-0"
+                        transition={{ duration: 0.35, ease: "easeInOut" }}
+                        className="fixed inset-0 z-50 md:static md:inset-auto md:z-auto overflow-hidden h-full flex-shrink-0 w-full md:w-[24rem]"
                     >
                         <AiAgentPanel onNavigate={onNavigate} />
                     </motion.div>
@@ -53,7 +53,7 @@ export function Layout({ children, activePage, onNavigate }: LayoutProps) {
             </AnimatePresence>
             <Sidebar activePage={activePage} onNavigate={onNavigate} />
             <main
-                className="flex-1 h-full overflow-y-auto transition-colors duration-300 px-6 pt-6 pb-0 custom-scrollbar"
+                className="flex-1 min-w-0 min-h-0 h-full overflow-y-auto overflow-x-hidden transition-colors duration-300 px-3 pt-3 pb-24 md:px-6 md:pt-6 md:pb-0 custom-scrollbar"
                 style={{ backgroundColor: 'var(--bg-app)' }}
             >
                 {children}

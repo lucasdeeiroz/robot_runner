@@ -369,7 +369,7 @@ export function AppsSubTab({ isTestRunning = false, allowActionsDuringTest = fal
                             value={search}
                             onChange={e => setSearch(e.target.value)}
                             placeholder={t('apps.search_placeholder', "Search packages...")}
-                            className="bg-surface border border-outline-variant/30 rounded-2xl pl-8 py-1.5 text-xs text-on-surface/80 focus:outline-none focus:border-primary/50 w-64 transition-all"
+                            className="bg-surface border border-outline-variant/30 rounded-2xl pl-8 py-1.5 text-xs text-on-surface/80 focus:outline-none focus:border-primary/50 w-full sm:w-64 transition-all"
                         />
                     </div>
                 ) : null}
@@ -420,6 +420,21 @@ export function AppsSubTab({ isTestRunning = false, allowActionsDuringTest = fal
                 }
             />
 
+            {/* Mobile Search Fallback when header is narrow */}
+            {isNarrow && (
+                <div className="px-3 pb-2 shrink-0">
+                    <div className="relative w-full">
+                        <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant/80 z-10" />
+                        <Input
+                            value={search}
+                            onChange={e => setSearch(e.target.value)}
+                            placeholder={t('apps.search_placeholder', "Search packages...")}
+                            className="bg-surface border border-outline-variant/30 rounded-2xl pl-8 py-1.5 text-xs text-on-surface/80 focus:outline-none focus:border-primary/50 w-full transition-all"
+                        />
+                    </div>
+                </div>
+            )}
+
             {/* Content */}
             <div className="flex-1 overflow-hidden relative">
                 {!activeDevice ? (
@@ -457,7 +472,8 @@ export function AppsSubTab({ isTestRunning = false, allowActionsDuringTest = fal
                             const displayName = pkg.label || friendlyNames[pkgName] || pkgName;
 
                             return (
-                                <div className="px-3 py-2 border-b border-outline-variant/30 hover:bg-surface-variant/20 group flex items-center gap-3">
+                                <div className="px-3 py-2.5 border-b border-outline-variant/30 hover:bg-surface-variant/20 group flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+                                    <div className="flex items-center gap-3 flex-1 min-w-0">
                                     <div className="w-9 h-9 rounded-xl bg-surface-variant/40 border border-outline-variant/30 flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
                                         {hasIcon ? (
                                             <img
@@ -497,8 +513,9 @@ export function AppsSubTab({ isTestRunning = false, allowActionsDuringTest = fal
                                             </span>
                                         </div>
                                     </div>
+                                    </div>
 
-                                    <div className="flex items-center gap-1 opacity-100 lg:opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <div className="flex items-center justify-end sm:justify-start gap-1 opacity-100 lg:opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
                                         <Button size="icon" variant="ghost" onClick={() => handleLaunch(String(pkg.name))} className="h-7 w-7 hover:bg-success/10 text-success/80 rounded" data-tooltip={`${t('apps.actions.launch', "Launch")} (adb shell monkey)`} data-position="left">
                                             <Rocket size={14} />
                                         </Button>

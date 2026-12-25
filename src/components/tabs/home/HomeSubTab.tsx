@@ -294,7 +294,7 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
     const isUpdateRequired = !!(isUpdateCheckEnabled && pkg.version && minVersionValue && semver.valid(minVersionValue) && semver.lt(pkg.version, minVersionValue));
 
     return (
-        <div className="flex flex-col gap-10 pb-12 pt-4">
+        <div className="flex flex-col gap-6 sm:gap-10 pb-8 sm:pb-12 pt-2 sm:pt-4">
             <AnimatePresence>
                 {isMaintenance && (
                     <motion.div
@@ -335,8 +335,8 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
             </AnimatePresence>
 
             {/* Quick Server Actions Bar */}
-            <div className="flex flex-wrap items-center gap-3 bg-surface-variant/10 border border-outline-variant/20 rounded-3xl p-2 px-4 shadow-sm">
-                <div className="flex items-center gap-2 px-2 border-r border-outline-variant/30 mr-2">
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 bg-surface-variant/10 border border-outline-variant/20 rounded-2xl sm:rounded-3xl p-2.5 sm:p-2 sm:px-4 shadow-sm">
+                <div className="flex items-center gap-2 px-1 sm:px-2 sm:border-r border-outline-variant/30 sm:mr-2">
                     {isTauriRuntime() ? (
                         <Shield size={16} className="text-primary/60" />
                     ) : (
@@ -353,7 +353,7 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
 
                 {isTauriRuntime() || bridgeConnected ? (
                     <>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                             <Button
                                 variant="ghost"
                                 size="sm"
@@ -380,7 +380,7 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
                             </Button>
                         </div>
 
-                        <div className="ml-auto flex items-center gap-2">
+                        <div className="w-full sm:w-auto sm:ml-auto flex flex-wrap items-center gap-2">
                             <Button
                                 variant="ghost"
                                 size="sm"
@@ -422,12 +422,12 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
                                     ? t('home.webusb.status_ready', 'WebUSB Ready (Chrome / Edge)')
                                     : t('home.webusb.status_unsupported', 'WebUSB requires Chrome or Edge over HTTPS')}
                         </span>
-                        <div className="ml-auto flex items-center gap-2">
+                        <div className="w-full sm:w-auto sm:ml-auto flex flex-wrap items-center gap-2">
                             <Button
                                 variant="secondary"
                                 size="sm"
                                 onClick={() => setIsBridgeModalOpen(true)}
-                                className="h-9 px-3 rounded-xl gap-2"
+                                className="h-9 px-3 rounded-xl gap-2 flex-1 sm:flex-none justify-center"
                                 leftIcon={<Link2 size={14} />}
                             >
                                 <span className="text-xs font-semibold">{t('home.bridge.connect', 'Connect Bridge')}</span>
@@ -437,7 +437,7 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
                                     variant="primary"
                                     size="sm"
                                     onClick={() => void connectWebUsbDevice()}
-                                    className="h-9 px-3 rounded-xl gap-2"
+                                    className="h-9 px-3 rounded-xl gap-2 flex-1 sm:flex-none justify-center"
                                     leftIcon={<Usb size={14} />}
                                 >
                                     <span className="text-xs font-semibold">{t('home.webusb.connect_button', 'Connect USB Device')}</span>
@@ -448,18 +448,18 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
                 )}
             </div>
             {/* Devices Section */}
-            <section className="flex flex-col gap-6">
-                <div className="flex items-center justify-between">
+            <section className="flex flex-col gap-4 sm:gap-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex flex-col">
                         <h3 className="text-base font-semibold text-on-surface/70">{t('home.sections.devices')}</h3>
                         <p className="text-[11px] text-on-surface-variant/40">{t('home.sections.devices_desc')}</p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 w-full sm:w-auto">
                         <Button
                             variant="ghost"
                             size="sm"
                             onClick={() => loadDevices()}
-                            className="rounded-2xl h-10 px-4 gap-2 hover:bg-surface-variant/30 text-on-surface-variant/80"
+                            className="rounded-2xl h-10 px-4 gap-2 hover:bg-surface-variant/30 text-on-surface-variant/80 flex-1 sm:flex-none justify-center"
                         >
                             {loadingDevices ? (
                                 <RefreshCw size={16} className="animate-spin text-primary" />
@@ -472,7 +472,7 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
                             variant="secondary"
                             size="sm"
                             onClick={() => setIsConnectModalOpen(true)}
-                            className="rounded-2xl h-10 px-4 gap-2 mr-2"
+                            className="rounded-2xl h-10 px-4 gap-2 sm:mr-2 flex-1 sm:flex-none justify-center"
                         >
                             <Wifi size={16} />
                             <span className="font-semibold text-xs uppercase tracking-widest">{t('run_tab.connect', 'Connect')}</span>
@@ -484,7 +484,7 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
                     <motion.div
                         initial={{ opacity: 0, scale: 0.98 }}
                         animate={{ opacity: 1, scale: 1 }}
-                        className="bg-surface/30 border-2 border-dashed border-outline-variant/30 rounded-[2.5rem] p-12 flex flex-col items-center justify-center text-center gap-4"
+                        className="bg-surface/30 border-2 border-dashed border-outline-variant/30 rounded-3xl sm:rounded-[2.5rem] p-6 sm:p-12 flex flex-col items-center justify-center text-center gap-4"
                     >
                         <div className="w-20 h-20 rounded-full bg-on-surface/5 flex items-center justify-center text-on-surface-variant/20">
                             <Smartphone size={40} />
@@ -558,7 +558,7 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
                             <p className="text-[11px] text-on-surface-variant/40">{t('home.sections.activity_desc')}</p>
                         </div>
 
-                        <div className="bg-surface/30 border border-outline-variant/20 rounded-[2.5rem] p-8 shadow-sm">
+                        <div className="bg-surface/30 border border-outline-variant/20 rounded-3xl sm:rounded-[2.5rem] p-4 sm:p-8 shadow-sm">
                             {loadingHistory ? (
                                 <div className="h-64 flex flex-col items-center justify-center gap-4">
                                     <ExpressiveLoading variant="circular" size="md" />
@@ -634,7 +634,7 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
                 isOpen={isConnectModalOpen}
                 onClose={() => setIsConnectModalOpen(false)}
                 title={t('run_tab.connect', 'Connect')}
-                className="max-w-4xl h-[80vh]"
+                className="max-w-4xl h-[88dvh] sm:h-[80vh]"
             >
                 <ConnectSubTab
                     onDeviceConnected={() => {

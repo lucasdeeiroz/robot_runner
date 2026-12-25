@@ -659,7 +659,7 @@ export function AiAgentPanel({ onNavigate }: AiAgentPanelProps) {
     };
 
     return (
-        <div className="w-96 h-full border-r border-outline-variant/30 flex flex-col bg-surface select-text overflow-hidden relative group shadow-2xl">
+        <div className="w-full md:w-96 h-full border-r border-outline-variant/30 flex flex-col bg-surface select-text overflow-hidden relative group shadow-2xl">
             {/* Background Decorative Element */}
             <div className="absolute top-[-10%] right-[-10%] w-64 h-64 bg-primary/5 rounded-full blur-3xl pointer-events-none" />
 

@@ -12,8 +12,7 @@ const Slack = ({ size = 18 }: { size?: number }) => (
         <rect width="8" height="8" x="13" y="13" rx="2" />
     </svg>
 );
-import { invoke, isTauri } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { invoke, isTauriRuntime, listen, localBridge } from "@/lib/transport";
 import { useTestSessions } from "@/lib/testSessionStore";
 import { open } from "@tauri-apps/plugin-dialog";
 import { readFile, readTextFile } from "@tauri-apps/plugin-fs";
@@ -301,6 +300,25 @@ export function SettingsPage({ onNavigate: _onNavigate }: SettingsPageProps) {
 
     const handleLogoUpload = async (key: 'customLogoLight' | 'customLogoDark') => {
         try {
+            if (!isTauriRuntime()) {
+                const picked = await new Promise<File | null>((resolve) => {
+                    const input = document.createElement('input');
+                    input.type = 'file';
+                    input.accept = '.png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml';
+                    input.onchange = () => resolve(input.files?.[0] ?? null);
+                    input.oncancel = () => resolve(null);
+                    input.click();
+                });
+                if (!picked) return;
+                const dataUri = await new Promise<string>((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(String(reader.result || ''));
+                    reader.onerror = () => reject(reader.error);
+                    reader.readAsDataURL(picked);
+                });
+                if (dataUri) updateSetting(key, dataUri);
+                return;
+            }
             const selected = await open({
                 filters: [{ name: 'Image', extensions: ['png', 'jpg', 'svg'] }]
             });
@@ -346,7 +364,7 @@ export function SettingsPage({ onNavigate: _onNavigate }: SettingsPageProps) {
             checkSystemVersions(undefined, undefined, true);
         }
 
-        if (!isTauri()) return;
+        if (!isTauriRuntime() && !localBridge.isConnected()) return;
 
         // Initial status check
         checkAppiumStatus(isTestRunningRef.current);
@@ -443,21 +461,39 @@ export function SettingsPage({ onNavigate: _onNavigate }: SettingsPageProps) {
 
     const handleImportFile = async () => {
         try {
-            const selected = await open({
-                multiple: false,
-                filters: [{ name: 'JSON', extensions: ['json'] }]
-            });
-            if (selected) {
-const raw = Array.isArray(selected) ? selected[0] : selected;
-const filePath = typeof raw === 'string' ? raw : raw.path;
-const fileContent = await readTextFile(filePath);
-const parsed = JSON.parse(fileContent);
-                if (typeof parsed === 'object' && parsed !== null) {
-                    setImportedSettings(parsed);
-                    setImportedFileName(filePath.split(/[/\\]/).pop() || 'config.json');
-                } else {
-                    feedback.toast.error(t('settings.profiles.invalid_file_format'));
-                }
+            let fileContent = '';
+            let fileName = 'config.json';
+
+            if (!isTauriRuntime()) {
+                const picked = await new Promise<File | null>((resolve) => {
+                    const input = document.createElement('input');
+                    input.type = 'file';
+                    input.accept = '.json,application/json';
+                    input.onchange = () => resolve(input.files?.[0] ?? null);
+                    input.oncancel = () => resolve(null);
+                    input.click();
+                });
+                if (!picked) return;
+                fileContent = await picked.text();
+                fileName = picked.name || 'config.json';
+            } else {
+                const selected = await open({
+                    multiple: false,
+                    filters: [{ name: 'JSON', extensions: ['json'] }]
+                });
+                if (!selected) return;
+                const raw = Array.isArray(selected) ? selected[0] : selected;
+                const filePath = typeof raw === 'string' ? raw : raw.path;
+                fileContent = await readTextFile(filePath);
+                fileName = filePath.split(/[/\\]/).pop() || 'config.json';
+            }
+
+            const parsed = JSON.parse(fileContent);
+            if (typeof parsed === 'object' && parsed !== null) {
+                setImportedSettings(parsed);
+                setImportedFileName(fileName);
+            } else {
+                feedback.toast.error(t('settings.profiles.invalid_file_format'));
             }
         } catch (e: any) {
             feedback.toast.error(t('settings.profiles.invalid_file_format') + ': ' + e.message);
@@ -506,6 +542,20 @@ const parsed = JSON.parse(fileContent);
 
     const handleOpenSettingsFile = async () => {
         try {
+            if (!isTauriRuntime()) {
+                const payload = JSON.stringify(settings, null, 2);
+                const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `robot_runner_settings_${activeProfileId || 'default'}.json`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+                feedback.toast.success(t('feedback.success', 'Settings exported'));
+                return;
+            }
             const appData = await appDataDir();
             const settingsPath = await join(appData, 'settings.json');
             await openPath(settingsPath);
@@ -515,7 +565,7 @@ const parsed = JSON.parse(fileContent);
     };
 
     return (
-        <div ref={containerRef} className="space-y-4 animate-in fade-in duration-500">
+        <div ref={containerRef} className="w-full min-w-0 space-y-4 animate-in fade-in duration-500 overflow-x-hidden">
             {/* Migration Confirmation Modal */}
             <ConfirmationModal
                 isOpen={!!migrationPending}
@@ -1292,7 +1342,7 @@ const parsed = JSON.parse(fileContent);
                                             })}
                                             placeholder="http://localhost:4317/api/eventos"
                                         />
-                                        <div className="flex gap-6 pt-1">
+                                        <div className="flex flex-col sm:flex-row gap-3 sm:gap-6 pt-1">
                                             <div className="flex items-center gap-2.5">
                                                 <span className="text-xs font-semibold text-on-surface-variant/80 select-none">
                                                     {t('settings.integrations.telemetry.send_test', 'Dispatch telemetry upon test suite completion')}
@@ -1471,14 +1521,14 @@ const parsed = JSON.parse(fileContent);
                 rightElement={
                     (
                         /* Interface Zoom */
-                        <div>
+                        <div className="w-full sm:w-64">
                             <div className="flex items-center justify-between mb-1">
                                 <h3 className="text-sm font-medium text-on-surface-variant/80">{t('settings.appearance.zoom')}</h3>
                                 <span className="text-xs font-mono bg-primary/10 text-primary px-2 py-0.5 rounded-2xl">
                                     {Math.round((settings.zoomFactor || 1.0) * 100)}%
                                 </span>
                             </div>
-                            <div className="flex items-center gap-4">
+                            <div className="flex items-center gap-2 sm:gap-3">
                                 <Button
                                     variant="ghost"
                                     size="sm"
@@ -1554,7 +1604,7 @@ const parsed = JSON.parse(fileContent);
                             }))}
                             value={activeProfileId}
                             onChange={(e) => { switchProfile(e.target.value); feedback.toast.success('feedback.profile_changed'); }}
-                            containerClassName="w-[11.25rem]"
+                            containerClassName="w-full sm:w-[11.25rem] min-w-[140px]"
                         />
                     </>
                 }
@@ -1723,7 +1773,6 @@ const parsed = JSON.parse(fileContent);
                             type="submit"
                             disabled={(creationMode !== 'import' && !newProfileName.trim()) || (creationMode === 'import' && !importedSettings)}
                             variant="primary"
-                            className="hover:bg-secondary-container"
                         >
                             {t('common.save')}
                         </Button>
@@ -1731,22 +1780,22 @@ const parsed = JSON.parse(fileContent);
                 </form>
             </Modal>
 
-            <div className="grid gap-6">
+            <div className="grid gap-6 min-w-0">
                 <div 
                     ref={splitContainerRef}
-                    className={clsx("flex flex-col md:flex-row gap-6", isDragging && "select-none cursor-col-resize")}
+                    className={clsx("flex flex-col md:flex-row gap-6 min-w-0", isDragging && "select-none cursor-col-resize")}
                     style={{ '--left-width': `${leftPaneWidth}%` } as React.CSSProperties}
                 >
                     {/* Appium Server Config & Control */}
                     {showAppiumSection && (
-                        <div className="shrink-0 w-full md:w-[var(--left-width)] flex flex-col min-h-0">
+                        <div className="shrink-0 w-full min-w-0 md:w-[var(--left-width)] flex flex-col min-h-0">
                             <Section
                             title={t('settings.appium.title')}
                             icon={Server}
                             status={
                                 <div className={clsx("flex items-center gap-2 px-3 py-1 rounded-2xl text-xs font-semibold border",
                                     appiumStatus.running
-                                        ? "bg-success-container/10 text-on-success-container/10 border-success-container/20"
+                                        ? "bg-success-container/10 text-on-success-container border-success-container/20"
                                         : "bg-surface-variant/30 text-on-surface-variant/80 border-outline-variant")}>
                                     <div className={clsx("w-2 h-2 rounded-2xl", appiumStatus.running ? "bg-success" : "bg-on-surface/10")} />
                                     {appiumStatus.running ? t('settings.appium.running', { pid: appiumStatus.pid }) : t('settings.appium.stopped')}
@@ -1800,9 +1849,9 @@ const parsed = JSON.parse(fileContent);
                             }
                         >
 
-                            <div className="grid grid-cols-2 gap-4 mb-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
                                 {settings.automationFramework === 'robot' && (
-                                    <div className="col-span-1 md:col-span-2 flex items-center pt-2">
+                                    <div className="col-span-1 sm:col-span-2 flex items-center pt-2">
                                         <Button
                                             type="button"
                                             id="noAppiumForRobot"
@@ -1827,7 +1876,7 @@ const parsed = JSON.parse(fileContent);
                                         </Button>
                                     </div>
                                 )}
-                                <div className="grid grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div title={settings.tools.appiumArgs && systemCheckStatus?.missingAppium?.length > 0 ? "Appium dependencies missing" : ""}>
                                         <Input
                                             label={t('settings.appium.host')}
@@ -2090,7 +2139,7 @@ const parsed = JSON.parse(fileContent);
                                                 } : () => updateSetting('primaryColor', color.id)}
                                                 variant="ghost"
                                                 className={clsx(
-                                                    "w-6 h-6 rounded-2xl p-0 min-w-0 transition-transform",
+                                                    "w-8 h-8 sm:w-6 sm:h-6 rounded-2xl p-0 min-w-0 transition-transform",
                                                     (settings.primaryColor === color.id || (color.id === 'custom' && settings.primaryColor?.startsWith('#'))) ? "ring-2 scale-110" : "hover:scale-105"
                                                 )}
                                                 style={{
@@ -2155,7 +2204,7 @@ const parsed = JSON.parse(fileContent);
                                 <Select
                                     value={settings.aiProvider || 'gemini'}
                                     onChange={(e) => updateSetting('aiProvider', e.target.value as any)}
-                                    containerClassName="w-48"
+                                    containerClassName="w-full sm:w-48"
                                     options={[
                                         { value: 'gemini', label: t('settings.ai.gemini.title') },
                                         { value: 'claude', label: t('settings.ai.claude.title') },
@@ -2370,7 +2419,7 @@ const parsed = JSON.parse(fileContent);
                                         </div>
                                     </div>
 
-                                    <div className="pt-2 flex items-center justify-between gap-4">
+                                    <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
                                         <div className="flex items-center gap-2">
                                             <div className={`w-2 h-2 rounded-full ${isClaudeCodeInstalled ? 'bg-success' : 'bg-error animate-pulse'}`} />
                                             <span className="text-xs font-medium text-on-surface-variant">
@@ -2424,7 +2473,7 @@ const parsed = JSON.parse(fileContent);
                                         </div>
                                     </div>
 
-                                    <div className="pt-2 flex items-center justify-between gap-4">
+                                    <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
                                         <div className="flex items-center gap-2">
                                             <div className={`w-2 h-2 rounded-full ${isAntigravityInstalled ? 'bg-success' : 'bg-error animate-pulse'}`} />
                                             <span className="text-xs font-medium text-on-surface-variant">

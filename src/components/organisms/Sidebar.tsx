@@ -107,10 +107,93 @@ export function Sidebar({ activePage, onNavigate }: SidebarProps) {
     };
 
     return (
-        <aside className={cn(
-            "h-full bg-surface backdrop-blur-md border-r border-outline-variant/30 transition-all duration-300 flex flex-col",
-            collapsed ? "w-16" : "w-64"
-        )}>
+        <>
+            {/* Mobile Compact Top Header (< md) */}
+            <header className="md:hidden flex items-center justify-between gap-2 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] bg-surface/85 backdrop-blur-md border-b border-outline-variant/30 shrink-0 z-30">
+                <div
+                    onClick={() => onNavigate('home')}
+                    className="flex items-center gap-2 min-w-0 cursor-pointer select-none"
+                >
+                    {settings.theme === 'light' && settings.customLogoLight ? (
+                        <CustomLogo key={settings.customLogoLight} path={settings.customLogoLight} className="h-7 object-contain" />
+                    ) : settings.theme === 'dark' && settings.customLogoDark ? (
+                        <CustomLogo key={settings.customLogoDark} path={settings.customLogoDark} className="h-7 object-contain" />
+                    ) : (
+                        <span className="font-bold text-base text-on-surface/90 tracking-tight truncate">Robot Runner</span>
+                    )}
+                    <span
+                        onClick={(e) => { e.stopPropagation(); onNavigate('about'); }}
+                        className="text-[10px] text-on-surface-variant/80 bg-surface-variant/30 px-1.5 py-0.5 rounded-xl shrink-0"
+                    >
+                        v{displayVersion}
+                    </span>
+                    {updateAvailable && (
+                        <Button
+                            variant="unstyled"
+                            size="sm"
+                            onClick={(e) => { e.stopPropagation(); onNavigate('about'); }}
+                            className="text-[10px] text-error font-bold bg-error-container px-2 py-0.5 rounded-2xl animate-pulse shrink-0 h-auto"
+                        >
+                            {t('about.update_badge')}
+                        </Button>
+                    )}
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                    {hasApiKey && isAiEnabled && isAskRaiEnabled && (
+                        <Button
+                            variant="unstyled"
+                            size="icon"
+                            onClick={handleAiChatToggle}
+                            aria-label="Ask RAI"
+                            className={cn(
+                                "h-9 w-9 rounded-xl flex items-center justify-center transition-all active:scale-95",
+                                settings.aiChatEnabled
+                                    ? "bg-primary text-on-primary shadow-md shadow-primary/30"
+                                    : "bg-primary/10 text-primary border border-primary/20"
+                            )}
+                        >
+                            <Sparkles size={17} className={cn(settings.aiChatEnabled && "animate-pulse")} />
+                        </Button>
+                    )}
+
+                    {user ? (
+                        <div className="flex items-center gap-1.5 pl-1">
+                            {user.photoURL ? (
+                                <img src={user.photoURL} alt="User" className="w-7 h-7 rounded-full bg-primary/10 border border-primary/20" />
+                            ) : (
+                                <div className="w-7 h-7 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
+                                    <UserIcon size={14} />
+                                </div>
+                            )}
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={signOut}
+                                aria-label={t('auth.logout', 'Logout')}
+                                className="w-9 h-9 hover:bg-error/10 text-on-surface-variant hover:text-error rounded-xl shrink-0"
+                            >
+                                <LogOut size={16} />
+                            </Button>
+                        </div>
+                    ) : (
+                        <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={signOut}
+                            className="text-xs h-8 px-3 rounded-xl shrink-0"
+                        >
+                            {t('auth.login_button', 'Login')}
+                        </Button>
+                    )}
+                </div>
+            </header>
+
+            {/* Desktop / Tablet Collapsible Left Sidebar (md+) */}
+            <aside className={cn(
+                "hidden md:flex h-full bg-surface backdrop-blur-md border-r border-outline-variant/30 transition-all duration-300 flex-col shrink-0",
+                collapsed ? "w-16" : "w-64"
+            )}>
             {/* Header */}
             <div className="p-4 flex items-center justify-between h-16 shrink-0">
                 <AnimatePresence>
@@ -359,6 +442,61 @@ export function Sidebar({ activePage, onNavigate }: SidebarProps) {
                     </span>
                 </div>}
             </div>
-        </aside>
+            </aside>
+
+            {/* Mobile Floating Glassmorphic Bottom Navigation Bar (< md) */}
+            <nav
+                aria-label="Primary mobile navigation"
+                className="md:hidden fixed bottom-0 left-0 right-0 z-[60] px-3 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-1.5 pointer-events-none"
+            >
+                <div className="pointer-events-auto mx-auto max-w-md flex items-center justify-around gap-1 px-2 py-1.5 rounded-3xl bg-surface/95 backdrop-blur-xl border border-outline-variant/30 shadow-2xl shadow-black/25">
+                    {navItems.map((item) => {
+                        const isActive = activePage === item.id;
+                        return (
+                            <Button
+                                key={item.id}
+                                variant="unstyled"
+                                onClick={() => {
+                                    onNavigate(item.id);
+                                    logEvent('feature_opened', { feature_name: item.id });
+                                }}
+                                aria-current={isActive ? 'page' : undefined}
+                                className={cn(
+                                    "relative flex-1 min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-2xl transition-all active:scale-95",
+                                    isActive
+                                        ? "bg-primary/15 text-primary font-semibold"
+                                        : "bg-transparent text-on-surface-variant/75 hover:text-on-surface"
+                                )}
+                            >
+                                <div className="relative">
+                                    <item.icon size={19} strokeWidth={isActive ? 2.25 : 1.85} />
+                                    {item.id === 'tests' && sessions.some(s => s.status === 'running') && (
+                                        <span className="absolute -top-0.5 -right-1 flex h-2 w-2">
+                                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
+                                            <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
+                                        </span>
+                                    )}
+                                    {item.id === 'run' && adbRunning && (
+                                        <span className="absolute -top-0.5 -right-1 flex h-2 w-2">
+                                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75" />
+                                            <span className="relative inline-flex rounded-full h-2 w-2 bg-success" />
+                                        </span>
+                                    )}
+                                    {item.id === 'settings' && appiumRunning && (
+                                        <span className="absolute -top-0.5 -right-1 flex h-2 w-2">
+                                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-info opacity-75" />
+                                            <span className="relative inline-flex rounded-full h-2 w-2 bg-info" />
+                                        </span>
+                                    )}
+                                </div>
+                                <span className="text-[10px] leading-normal truncate max-w-full px-0.5">
+                                    {item.label}
+                                </span>
+                            </Button>
+                        );
+                    })}
+                </div>
+            </nav>
+        </>
     );
 }

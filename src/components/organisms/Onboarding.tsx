@@ -8,6 +8,7 @@ import { ActionCard } from '@/components/atoms/ActionCard';
 import { Compass, Bot, Zap, Terminal, Globe, Smartphone, FileUp, X, Check } from 'lucide-react';
 import { open } from '@tauri-apps/plugin-dialog';
 import { readTextFile } from '@tauri-apps/plugin-fs';
+import { isTauriRuntime } from '@/lib/transport';
 import { motion } from 'framer-motion';
 import { feedback } from '@/lib/feedback';
 
@@ -33,18 +34,36 @@ export function Onboarding({ onComplete }: OnboardingProps) {
     const handleImportFile = async () => {
         try {
             setImporting(true);
-            const selected = await open({
-                multiple: false,
-                filters: [{ name: 'JSON', extensions: ['json'] }]
-            });
+            let fileContent = '';
 
-            if (!selected) {
-                setImporting(false);
-                return;
+            if (!isTauriRuntime()) {
+                const picked = await new Promise<File | null>((resolve) => {
+                    const input = document.createElement('input');
+                    input.type = 'file';
+                    input.accept = '.json,application/json';
+                    input.onchange = () => resolve(input.files?.[0] ?? null);
+                    input.oncancel = () => resolve(null);
+                    input.click();
+                });
+                if (!picked) {
+                    setImporting(false);
+                    return;
+                }
+                fileContent = await picked.text();
+            } else {
+                const selected = await open({
+                    multiple: false,
+                    filters: [{ name: 'JSON', extensions: ['json'] }]
+                });
+
+                if (!selected) {
+                    setImporting(false);
+                    return;
+                }
+
+                const path = Array.isArray(selected) ? selected[0] : selected;
+                fileContent = await readTextFile(path.path || path as string);
             }
-
-            const path = Array.isArray(selected) ? selected[0] : selected;
-            const fileContent = await readTextFile(path.path || path as string);
 
             let parsed;
             try {
@@ -200,7 +219,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
 
     return (
         <motion.div 
-            className="fixed inset-0 z-50 flex items-center justify-center bg-surface/80 backdrop-blur-md p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-surface/80 backdrop-blur-md p-3 sm:p-4"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -208,12 +227,12 @@ export function Onboarding({ onComplete }: OnboardingProps) {
             <motion.div
                 initial={{ opacity: 0, scale: 0.95, y: 20 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
-                className="bg-surface border border-outline-variant/30 shadow-2xl rounded-3xl p-8 max-w-2xl w-full"
+                className="bg-surface border border-outline-variant/30 shadow-2xl rounded-3xl p-5 sm:p-8 max-w-2xl w-full max-h-[92dvh] overflow-y-auto custom-scrollbar"
             >
-                <div className="flex flex-col items-center mb-8">
-                    <img src="/logo.png" alt="Robot Runner Logo" className="w-16 h-16 object-contain mb-8 shadow-sm bg-surface-variant/30" />
-                    <h1 className="text-3xl font-bold text-on-surface">{t('onboarding.title')}</h1>
-                    <p className="text-on-surface-variant/80 text-center mt-4 max-w-lg">
+                <div className="flex flex-col items-center mb-6 sm:mb-8">
+                    <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Robot Runner Logo" className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-contain mb-4 sm:mb-6 shadow-sm bg-surface-variant/30" />
+                    <h1 className="text-2xl sm:text-3xl font-bold text-on-surface text-center">{t('onboarding.title')}</h1>
+                    <p className="text-sm sm:text-base text-on-surface-variant/80 text-center mt-2 sm:mt-4 max-w-lg">
                         {t('onboarding.description')}
                     </p>
                 </div>
@@ -236,7 +255,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
                                     { value: "pt_BR", label: "Português (Brasil)" },
                                     { value: "es_ES", label: "Español" }
                                 ]}
-                                containerClassName="w-64"
+                                containerClassName="w-full max-w-[16rem]"
                             />
                         </div>
                         <div className="flex justify-end mt-8">
@@ -264,7 +283,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
                                 <div className="flex flex-col items-center gap-4">
                                     <Button
                                         variant="primary"
-                                        className="w-64 justify-center"
+                                        className="w-full max-w-[16rem] justify-center"
                                         onClick={handleImportFile}
                                         disabled={importing}
                                     >
@@ -394,7 +413,6 @@ export function Onboarding({ onComplete }: OnboardingProps) {
                             </Button>
                             <Button
                                 variant="primary"
-                                className="hover:bg-secondary-container"
                                 onClick={() => setStep(4)}
                                 disabled={!selectedMode}
                             >
@@ -516,7 +534,6 @@ export function Onboarding({ onComplete }: OnboardingProps) {
                             </Button>
                             <Button
                                 variant="primary"
-                                className="hover:bg-secondary-container"
                                 onClick={handleComplete}
                                 disabled={selectedMode === 'explorer' ? !selectedExplorerPlatform : !selectedFramework}
                             >

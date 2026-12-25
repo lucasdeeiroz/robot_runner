@@ -33,7 +33,7 @@ export const Section = ({
 }: SectionProps) => {
 
     const containerStyles = {
-        card: 'bg-surface border border-outline-variant/30 rounded-2xl p-6 shadow-sm',
+        card: 'bg-surface border border-outline-variant/30 rounded-2xl p-4 sm:p-6 shadow-sm',
         transparent: 'bg-transparent',
     };
 
@@ -41,11 +41,11 @@ export const Section = ({
 
     return (
         <section className={twMerge(containerStyles[variant], className)}>
-            <div className={twMerge("flex flex-wrap items-center justify-between gap-4", children && "mb-6")}>
+            <div className={twMerge("flex flex-wrap items-center justify-between gap-3 sm:gap-4", children && "mb-4 sm:mb-6")}>
                 {/* Header Left: Icon + Title + Description */}
-                <div className="flex items-center gap-3">
-                    {icon && <IconBox icon={icon} variant="primary" />}
-                    <div>
+                <div className="flex items-center gap-3 min-w-0">
+                    {icon && <IconBox icon={icon} variant="primary" className="shrink-0" />}
+                    <div className="min-w-0">
                         <Heading level={4} className={!icon ? "ml-1" : ""}>{title}</Heading>
                         {description && (
                             <p className="text-sm text-on-surface/80 font-normal mt-0.5">{description}</p>
@@ -58,23 +58,23 @@ export const Section = ({
 
                 {/* Header Right: Status | Menus | Buttons */}
                 {hasHeaderRight && (
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3 max-w-full">
                         {status && (
                             <>
-                                <div className="flex items-center gap-2">{status}</div>
-                                {(menus || actions) && <div className="h-4 w-px bg-outline-variant mx-1" />}
+                                <div className="flex flex-wrap items-center gap-2">{status}</div>
+                                {(menus || actions) && <div className="hidden sm:block h-4 w-px bg-outline-variant mx-1" />}
                             </>
                         )}
 
                         {menus && (
                             <>
-                                <div className="flex items-center gap-2">{menus}</div>
-                                {actions && <div className="h-4 w-px bg-outline-variant mx-1" />}
+                                <div className="flex flex-wrap items-center gap-2 max-w-full">{menus}</div>
+                                {actions && <div className="hidden sm:block h-4 w-px bg-outline-variant mx-1" />}
                             </>
                         )}
 
                         {actions && (
-                            <div className="flex items-center gap-2">{actions}</div>
+                            <div className="flex flex-wrap items-center gap-2">{actions}</div>
                         )}
                     </div>
                 )}

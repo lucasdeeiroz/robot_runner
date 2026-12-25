@@ -331,7 +331,7 @@ export function ReportsSubTab() {
     };
 
     return (
-        <div className="h-full flex-1 min-h-0 flex flex-col p-4 space-y-4 overflow-y-auto font-inter">
+        <div className="h-full flex-1 min-h-0 flex flex-col p-2.5 sm:p-4 space-y-4 overflow-y-auto font-inter">
             {/* Feedback for newly saved files */}
             <FileSavedFeedback
                 path={lastSavedPath}
@@ -339,9 +339,9 @@ export function ReportsSubTab() {
             />
 
             {/* Top Toolbar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-surface/50 backdrop-blur-md p-3 rounded-2xl border border-outline-variant/30 shrink-0">
-                <div className="flex flex-wrap items-center gap-2">
-                    <div className="flex items-center gap-1 bg-surface-variant/20 p-0.5 rounded-xl border border-outline-variant/30">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 bg-surface/50 backdrop-blur-md p-2.5 sm:p-3 rounded-2xl border border-outline-variant/30 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                    <div className="flex items-center gap-1 bg-surface-variant/20 p-0.5 rounded-xl border border-outline-variant/30 max-w-full overflow-x-auto no-scrollbar">
                         <button
                             type="button"
                             onClick={() => setFilterStatus('all')}
@@ -388,7 +388,7 @@ export function ReportsSubTab() {
                         </button>
                     </div>
 
-                    <div className="relative w-64">
+                    <div className="relative w-full sm:w-64">
                         <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant/60" />
                         <Input
                             value={searchQuery}
@@ -610,7 +610,7 @@ export function ReportsSubTab() {
                     setPreviewReport(null);
                 }}
                 title={previewReport?.title || t('reports_subtab.preview_title', 'Report Preview')}
-                className="max-w-6xl w-[95vw] h-[90vh] flex flex-col"
+                className="max-w-6xl w-[95vw] h-[90dvh] flex flex-col"
             >
                 <div className="h-full flex flex-col justify-between min-h-0 gap-3">
                     <div className="flex-1 min-h-0 relative rounded-xl overflow-hidden border border-outline-variant/30 bg-white">
@@ -628,10 +628,10 @@ export function ReportsSubTab() {
                         )}
                     </div>
 
-                    <div className="flex items-center justify-between pt-3 border-t border-outline-variant/30 shrink-0">
-                        <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-outline-variant/30 shrink-0">
+                        <div className="min-w-0 max-w-full">
                             {previewReport?.path && (
-                                <span className="text-xs text-on-surface-variant font-mono truncate block max-w-md">
+                                <span className="text-xs text-on-surface-variant font-mono truncate block max-w-full sm:max-w-md">
                                     {previewReport.path}
                                 </span>
                             )}

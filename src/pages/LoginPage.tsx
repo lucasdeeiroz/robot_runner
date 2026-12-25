@@ -10,30 +10,30 @@ export const LoginPage: React.FC = () => {
   const { t } = useTranslation();
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-surface p-4">
+    <div className="min-h-[100dvh] flex items-center justify-center bg-surface p-4">
       <motion.div 
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="max-w-md w-full space-y-8 p-8 bg-surface-variant/20 rounded-3xl border border-outline-variant/30 backdrop-blur-sm"
+        className="max-w-md w-full space-y-6 sm:space-y-8 p-6 sm:p-8 bg-surface-variant/20 rounded-3xl border border-outline-variant/30 backdrop-blur-sm"
       >
         <div className="text-center">
           <div className="flex justify-center mb-4">
-            <div className="p-4 bg-primary/10 rounded-2xl">
-              <LogIn className="w-12 h-12 text-primary" />
+            <div className="p-3.5 sm:p-4 bg-primary/10 rounded-2xl">
+              <LogIn className="w-10 h-10 sm:w-12 sm:h-12 text-primary" />
             </div>
           </div>
-          <h2 className="text-3xl font-bold text-on-surface">
+          <h2 className="text-2xl sm:text-3xl font-bold text-on-surface">
             {t('auth.welcome_title')}
           </h2>
-          <p className="mt-2 text-on-surface-variant">
+          <p className="mt-2 text-sm sm:text-base text-on-surface-variant">
             {t('auth.welcome_subtitle')}
           </p>
         </div>
 
-        <div className="mt-8 flex flex-col gap-4">
+        <div className="mt-6 sm:mt-8 flex flex-col gap-3 sm:gap-4">
           <Button
             onClick={signInWithGoogle}
-            className="w-full flex items-center justify-center gap-3 py-6 text-lg font-semibold"
+            className="w-full flex items-center justify-center gap-3 py-4 sm:py-6 text-base sm:text-lg font-semibold"
             variant="primary"
             isLoading={loginLoading}
           >

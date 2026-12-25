@@ -19,7 +19,7 @@ import { getAiContext } from '@/lib/dashboard/historyAnalysisUtils';
 import { exportToXlsx, exportToDocx } from '@/lib/dashboard/export';
 import { addToHistory } from '../dashboard/HistoryPanel';
 import { save } from '@tauri-apps/plugin-dialog';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke, isTauriRuntime } from '@/lib/transport';
 import clsx from 'clsx';
 import { createJiraIssue } from '@/lib/integrations/jira';
 import { createAzureWorkItem } from '@/lib/integrations/azureDevOps';
@@ -364,6 +364,19 @@ export function AIGeneratorSubTab({ onNavigate }: AIGeneratorSubTabProps) {
         if (!generatedContent.trim()) return;
 
         try {
+            if (!isTauriRuntime()) {
+                const blob = new Blob([generatedContent], { type: 'text/plain;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `script_${Date.now()}.robot`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+                feedback.toast.success(t('dashboard.export.success', "Successfully exported!"));
+                return;
+            }
             const filePath = await save({
                 filters: [{
                     name: 'Robot Framework Script',
@@ -412,6 +425,19 @@ export function AIGeneratorSubTab({ onNavigate }: AIGeneratorSubTabProps) {
 
             xml += `</testsuite>`;
 
+            if (!isTauriRuntime()) {
+                const blob = new Blob([xml], { type: 'application/xml;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `testlink_${Date.now()}.xml`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+                feedback.toast.success(t('dashboard.export.success', "Successfully exported!"));
+                return;
+            }
             const filePath = await save({
                 filters: [{
                     name: 'TestLink XML',
@@ -476,11 +502,11 @@ export function AIGeneratorSubTab({ onNavigate }: AIGeneratorSubTabProps) {
     return (
         <div
             ref={containerRef}
-            className={clsx("flex-1 min-h-0 flex flex-col lg:flex-row gap-4", isDragging && "select-none cursor-col-resize")}
+            className={clsx("flex-1 min-h-0 flex flex-col lg:flex-row gap-4 overflow-y-auto lg:overflow-hidden", isDragging && "select-none cursor-col-resize")}
             style={{ '--left-width': `${leftPaneWidth}%` } as React.CSSProperties}
         >
             {/* Input Panel */}
-            <div className="bg-surface-variant/10 rounded-2xl p-4 border border-outline-variant/30 flex flex-col min-h-0 shrink-0 w-full lg:w-[var(--left-width)]">
+            <div className="bg-surface-variant/10 rounded-2xl p-3 sm:p-4 border border-outline-variant/30 flex flex-col min-h-[280px] lg:min-h-0 shrink-0 w-full lg:w-[var(--left-width)]">
                 <div className="flex items-center justify-between mb-3">
                     <h3 className="text-sm font-semibold text-on-surface-variant uppercase tracking-wider flex items-center gap-2">
                         <Wand2 size={16} />
@@ -544,7 +570,7 @@ export function AIGeneratorSubTab({ onNavigate }: AIGeneratorSubTabProps) {
                         </div>
 
                         {!hasApiKey ? (
-                            <div className="flex items-center justify-between gap-2 p-3 bg-error/10 border border-error/20 rounded-xl text-error text-xs">
+                            <div className="flex flex-wrap items-center justify-between gap-2 p-3 bg-error/10 border border-error/20 rounded-xl text-error text-xs">
                                 <div className='flex items-center gap-2'>
                                     <AlertCircle size={14} />
                                     <span>{t('dashboard.generator.key_required', { provider: provider.charAt(0).toUpperCase() + provider.slice(1) })}</span>
@@ -582,7 +608,7 @@ export function AIGeneratorSubTab({ onNavigate }: AIGeneratorSubTabProps) {
             />
 
             {/* Editor/Output Panel */}
-            <div className="bg-surface-variant/10 rounded-2xl p-4 border border-outline-variant/30 flex-1 flex flex-col min-h-0">
+            <div className="bg-surface-variant/10 rounded-2xl p-3 sm:p-4 border border-outline-variant/30 flex-1 flex flex-col min-h-[280px] lg:min-h-0">
                 <div className="flex items-center justify-between mb-3">
                     <h3 className="text-sm font-semibold text-on-surface-variant uppercase tracking-wider flex items-center gap-2">
                         <CheckCircle2 size={16} className={generatedContent ? "text-primary" : "text-on-surface-variant/30"} />

@@ -422,7 +422,7 @@ export function LogcatSubTab({ selectedDevice, isTestRunning = false, allowActio
                     )}
 
                 actions={
-                    <div className="flex gap-2 items-center">
+                    <div className="flex flex-wrap gap-2 items-center">
                         {onPairWithConsole && (
                             <Button
                                 onClick={onPairWithConsole}
@@ -435,7 +435,7 @@ export function LogcatSubTab({ selectedDevice, isTestRunning = false, allowActio
                                 <Columns2 size={14} />
                             </Button>
                         )}
-                        <div className="w-48 relative">
+                        <div className="w-full sm:w-48 relative">
                             <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant/50" />
                             <input
                                 type="text"
@@ -554,7 +554,7 @@ export function LogcatSubTab({ selectedDevice, isTestRunning = false, allowActio
             <div className="flex flex-wrap items-center justify-between gap-2 w-full mt-2">
                 <div className="flex flex-wrap items-center gap-2">
                     {/* Package Selector */}
-                    <div className="w-52">
+                    <div className="flex-1 min-w-[140px] sm:flex-none sm:w-52">
                         <Select
                             options={[
                                 { label: t('logcat.entire_system'), value: "" },
@@ -590,7 +590,7 @@ export function LogcatSubTab({ selectedDevice, isTestRunning = false, allowActio
                             dropdownPosition="top"
                         />
                     </div>
-                    <div className="w-48">
+                    <div className="flex-1 min-w-[140px] sm:flex-none sm:w-48">
                         <input
                             type="text"
                             value={extraTags}
