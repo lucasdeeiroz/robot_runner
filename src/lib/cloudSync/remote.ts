@@ -2,10 +2,11 @@ import {
     collection, doc, onSnapshot, runTransaction, serverTimestamp,
     type DocumentData, type Firestore, type Unsubscribe,
 } from 'firebase/firestore';
-import { type Json, type RemoteProfile, type SyncProfile } from './merge';
+import { LOGO_KEYS, type Json, type RemoteProfile, type SyncProfile } from './merge';
 
 // Settings are stored as a JSON string: it keeps arbitrary keys valid and drops `undefined` values,
-// which Firestore maps reject.
+// which Firestore maps reject. Logos have their own field so that app versions unaware of them, which
+// rewrite the document without it, are not mistaken for a logo removal.
 
 export interface RemotePreferences {
     rev: string;
@@ -21,7 +22,8 @@ const preferencesPath = (uid: string) => `users/${uid}/sync/preferences`;
 function parseProfile(data: DocumentData): RemoteProfile {
     const rev = String(data.rev ?? '');
     if (data.deleted === true) return { rev, deleted: true, data: null };
-    return { rev, deleted: false, data: { name: String(data.name), settings: JSON.parse(data.settings) as Json } };
+    const settings = { ...JSON.parse(data.settings) as Json, ...(data.logos as Json | undefined) };
+    return { rev, deleted: false, data: { name: String(data.name), settings }, logosUnknown: !data.logos };
 }
 
 export function watchProfiles(
@@ -67,12 +69,20 @@ async function writeIfCurrent(db: Firestore, path: string, expectedRev: string |
     return rev;
 }
 
-export const saveProfile = (db: Firestore, uid: string, id: string, expectedRev: string | null, profile: SyncProfile) =>
-    writeIfCurrent(db, `${profilesPath(uid)}/${id}`, expectedRev, {
+export function saveProfile(db: Firestore, uid: string, id: string, expectedRev: string | null, profile: SyncProfile) {
+    const settings = { ...profile.settings };
+    const logos: Json = {};
+    for (const key of LOGO_KEYS) {
+        if (settings[key] !== undefined) logos[key] = settings[key];
+        delete settings[key];
+    }
+    return writeIfCurrent(db, `${profilesPath(uid)}/${id}`, expectedRev, {
         name: profile.name,
-        settings: JSON.stringify(profile.settings),
+        settings: JSON.stringify(settings),
+        logos,
         deleted: false,
     });
+}
 
 /** Leaves a tombstone so other devices can tell a deletion from a profile not uploaded yet */
 export const deleteProfile = (db: Firestore, uid: string, id: string, expectedRev: string | null) =>

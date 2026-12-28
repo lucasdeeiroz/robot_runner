@@ -16,6 +16,8 @@ export interface RemoteProfile {
     deleted: boolean;
     /** Null only for deleted profiles */
     data: SyncProfile | null;
+    /** Written by an app version that does not sync logos: their absence does not mean removal */
+    logosUnknown?: boolean;
 }
 
 export interface BaseProfile {
@@ -27,8 +29,6 @@ export interface BaseProfile {
 const LOCAL_ONLY_PATHS: string[][] = [
     ['paths'],
     ['customAdbPath'],
-    ['customLogoLight'],
-    ['customLogoDark'],
     ['zoomFactor'],
     ['aiSessionId'],
     ['aiChatEnabled'],
@@ -57,6 +57,20 @@ const SENSITIVE_PATHS: string[][] = [
 ];
 
 const EXCLUDED_PATHS = [...LOCAL_ONLY_PATHS, ...SECRET_PATHS, ...SENSITIVE_PATHS];
+
+export const LOGO_KEYS = ['customLogoLight', 'customLogoDark'] as const;
+
+/** Firestore documents hold up to 1 MiB, shared by both logos and the settings */
+const MAX_LOGO_LENGTH = 300_000;
+
+/** Choices made during onboarding: a profile that only differs in these was not really customized */
+const ONBOARDING_KEYS = [
+    'language', 'theme', 'primaryColor', 'usageMode', 'explorerPlatform', 'automationFramework',
+];
+
+/** Legacy logos are file paths, which mean nothing on another device */
+const isSyncableLogo = (value: unknown): boolean =>
+    typeof value === 'string' && value.startsWith('data:image/') && value.length <= MAX_LOGO_LENGTH;
 
 const isObject = (value: unknown): value is Json =>
     value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -88,13 +102,32 @@ export function toSyncableSettings(settings: object): Json {
         const parent = getParent(copy, path);
         if (parent) delete parent[path[path.length - 1]];
     }
+    for (const key of LOGO_KEYS) {
+        if (!isSyncableLogo(copy[key])) delete copy[key];
+    }
     return copy;
+}
+
+function pickLogos(settings: Json): Json {
+    return Object.fromEntries(LOGO_KEYS.filter(key => settings[key] !== undefined).map(key => [key, settings[key]]));
+}
+
+/** True when the profile holds nothing worth keeping over another version of it */
+function isUntouched(profile: SyncProfile, pristine: SyncProfile): boolean {
+    const settings = { ...profile.settings };
+    for (const key of ONBOARDING_KEYS) settings[key] = pristine.settings[key];
+    return isSame({ ...profile, settings }, pristine);
 }
 
 /** Applies synced settings over the full local ones, keeping this device's excluded fields */
 export function applySyncedSettings<T extends object>(local: T, synced: Json): T {
     // Remote content is filtered as well, so it can never overwrite secrets or local paths
-    const result: Json = { ...(local as Json), ...toSyncableSettings(synced) };
+    const incoming = toSyncableSettings(synced);
+    const result: Json = { ...(local as Json), ...incoming };
+    for (const key of LOGO_KEYS) {
+        // A logo missing from the synced data was removed, unless this one could never be uploaded
+        if (incoming[key] === undefined && isSyncableLogo(result[key])) delete result[key];
+    }
     for (const path of EXCLUDED_PATHS) {
         const source = getParent(local as Json, path);
         const target = getParent(result, path);
@@ -151,19 +184,25 @@ export function pullProfiles(
 
         if (known?.rev === cloud.rev) continue; // Nothing new; local edits/deletions are pushed later
 
+        const logoSource = known?.data ?? mine;
+        const incoming = cloud.logosUnknown && logoSource
+            ? { ...cloud.data, settings: { ...cloud.data.settings, ...pickLogos(logoSource.settings) } }
+            : cloud.data;
+
         if (!mine) {
-            profiles[id] = cloud.data;
+            profiles[id] = incoming;
         } else if (known) {
-            profiles[id] = mergeThreeWay(known.data, mine, cloud.data) as SyncProfile;
-        } else if (isSame(mine, cloud.data) || isSame(mine, pristine)) {
-            profiles[id] = cloud.data;
-        } else if (!isSame(cloud.data, pristine)) {
+            profiles[id] = mergeThreeWay(known.data, mine, incoming) as SyncProfile;
+        } else if (isSame(mine, incoming) || isUntouched(mine, pristine)) {
+            profiles[id] = incoming;
+        } else if (!isUntouched(cloud.data, pristine)) {
             // Both sides were customized before ever syncing: keep the two versions
             const copyId = createId();
             copies[copyId] = id;
             profiles[copyId] = { ...mine, name: `${mine.name} (local)` };
-            profiles[id] = cloud.data;
+            profiles[id] = incoming;
         }
+        // Logos filled in above stay out of the base, so they are uploaded again
         nextBase[id] = { rev: cloud.rev, data: cloud.data };
     }
 
@@ -199,6 +238,6 @@ export function isLocalStoreReset(
     pristine: SyncProfile,
 ): boolean {
     const profiles = Object.values(local);
-    if (profiles.length !== 1 || !isSame(profiles[0], pristine)) return false;
-    return Object.values(base).some(known => !isSame(known.data, pristine));
+    if (profiles.length !== 1 || !isUntouched(profiles[0], pristine)) return false;
+    return Object.values(base).some(known => !isUntouched(known.data, pristine));
 }
