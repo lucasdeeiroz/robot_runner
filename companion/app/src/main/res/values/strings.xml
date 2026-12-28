@@ -25,8 +25,10 @@
     <string name="msg_pdf_exported">PDF Report saved to Downloads</string>
     <string name="shortcut_hw_short">HW Checkup</string>
     <string name="shortcut_hw_long">Start Hardware Checkup</string>
-    <string name="shortcut_p2p_short">P2P Bridge</string>
-    <string name="shortcut_p2p_long">Check P2P Connectivity</string>
+    <string name="shortcut_inspector_short">Inspector</string>
+    <string name="shortcut_inspector_long">Open UI Inspector</string>
+    <string name="shortcut_connect_short">Connect</string>
+    <string name="shortcut_connect_long">Server &amp; Wireless ADB</string>
 
     <!-- Phase 1 Strings -->
     <string name="tab_dashboard">Dashboard</string>
@@ -296,9 +298,7 @@
     <string name="desc_sync_center">Synchronize test artifacts, Golden Files, and project configs with Robot Runner Desktop over REST / Wi-Fi.</string>
     <string name="btn_refresh_vault">Refresh Vault Index</string>
     <string name="btn_export_all_desktop">Export All to Desktop</string>
-    <string name="header_fleet_radar">Fleet P2P Network Radar</string>
-    <string name="desc_fleet_radar">Discover active Robot Runner Companion devices and Desktop servers on local Wi-Fi subnet.</string>
-    <string name="btn_scan_fleet">Scan Fleet Subnet</string>
+
     <string name="header_artifact_vault">Local Artifact Vault</string>
     <string name="tab_sync_center">Sync Center</string>
     <!-- Play Store Style Bottom Navigation Strings -->
@@ -306,7 +306,7 @@
     <string name="nav_performance">Perf &amp; Logs</string>
     <string name="nav_automation">Automation</string>
     <string name="nav_tools">Tools &amp; OS</string>
-    <string name="nav_sync">Sync &amp; Fleet</string>
+
 
     <!-- Dashboard Sync Strings -->
     <string name="header_connected_hosts">Connected Hosts</string>
@@ -331,12 +331,10 @@
     <string name="menu_settings">Settings</string>
     <string name="menu_about">About</string>
 
-    <string name="msg_coming_soon">%1$s coming soon</string>
-    <string name="msg_feature_unavailable">This feature is not yet available in the Companion.</string>
+
     <string name="desc_logo">Logo</string>
     <string name="desc_user_avatar">User</string>
-    <string name="msg_settings_soon">Settings coming soon</string>
-    <string name="msg_about_soon">About coming soon</string>
+
     <string name="tab_scenarios_ai">Scenarios (AI)</string>
     <string name="desc_hardware_diagnostic">Comprehensive hardware diagnostic checklist for battery, memory, NFC and POS thermal printers.</string>
     <string name="msg_pos_printer_unavailable">POS Thermal printer unavailable or out of paper</string>
@@ -589,4 +587,58 @@
     <string name="btn_export_docx">Word</string>
     <string name="msg_camera_perm_toast">Camera permission required.</string>
     <string name="msg_barcode_found">QR/Barcode found: %1$s</string>
+
+    <!-- Settings & About Pages -->
+    <string name="btn_back">Back</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_theme_mode">Theme Mode</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_dynamic_color">Material You Dynamic Color</string>
+    <string name="settings_dynamic_color_desc">Adapt app colors to your device wallpaper palette</string>
+    <string name="settings_sync_desktop_theme">Sync Theme with Desktop</string>
+    <string name="settings_sync_desktop_theme_desc">Allow Robot Runner Desktop to override theme while connected</string>
+    <string name="settings_section_language">Language</string>
+    <string name="settings_language_desc">Choose a custom language for Companion or follow system language</string>
+    <string name="settings_section_server">REST Server</string>
+    <string name="settings_manual_timeout">Manual Idle Auto-Stop</string>
+    <string name="settings_manual_timeout_desc">Automatically stop the manually started server after inactivity</string>
+    <string name="settings_section_permissions">Permissions Hub</string>
+    <string name="settings_perm_accessibility">Accessibility Service</string>
+    <string name="settings_perm_accessibility_desc">Required for sub-10ms UI Inspector, BDD execution, and Redraw Stopwatch</string>
+    <string name="settings_perm_overlay">Display Over Other Apps</string>
+    <string name="settings_perm_overlay_desc">Required for floating Inspector, Logcat, Performance, and Stopwatch HUDs</string>
+    <string name="settings_perm_notifications">Notifications</string>
+    <string name="settings_perm_notifications_desc">Shows foreground server status and Live Update test progress</string>
+    <string name="settings_perm_camera">Camera</string>
+    <string name="settings_perm_camera_desc">Used by Hardware Checkup and MLKit Barcode Scanner Stopwatch</string>
+    <string name="settings_perm_usage">Usage Access</string>
+    <string name="settings_perm_usage_desc">Enables detailed foreground package and process telemetry</string>
+    <string name="settings_perm_granted">Active</string>
+    <string name="settings_perm_grant">Enable</string>
+    <string name="settings_section_storage">Storage &amp; Cache</string>
+    <string name="settings_cache_title">Temporary Cache</string>
+    <string name="settings_cache_size">Currently using %1$s</string>
+    <string name="settings_clear_cache">Clear Cache</string>
+    <string name="settings_cache_cleared">Cache cleared</string>
+
+    <string name="about_tagline">Standalone Android QA Companion &amp; High-Speed Agent for Robot Runner</string>
+    <string name="about_section_updates">Updates</string>
+    <string name="about_update_idle">Check GitHub Releases for a newer Companion APK</string>
+    <string name="about_update_checking">Checking latest release...</string>
+    <string name="about_update_up_to_date">You are running the latest version</string>
+    <string name="about_update_available">New version available: %1$s</string>
+    <string name="about_update_error">Update check failed: %1$s</string>
+    <string name="about_btn_check_updates">Check for Updates</string>
+    <string name="about_btn_download_apk">Download companion.apk</string>
+    <string name="about_section_runtime">Runtime Info</string>
+    <string name="about_label_device">Device</string>
+    <string name="about_label_rest_server">REST Server</string>
+    <string name="about_server_idle">Idle (on-demand)</string>
+    <string name="about_status_inactive">Inactive</string>
+    <string name="about_link_github">GitHub Repository</string>
+    <string name="about_link_web">Robot Runner Web Edition</string>
+    <string name="about_link_releases">Releases &amp; License</string>
+    <string name="about_license_mit">MIT License · Open Source</string>
 </resources>

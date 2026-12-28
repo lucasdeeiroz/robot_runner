@@ -15,7 +15,8 @@ data class ThemeSyncData(
     val userName: String? = null,
     val userEmail: String? = null,
     val userPhotoBase64: String? = null,
-    val logoBase64: String? = null
+    val logoBase64: String? = null,
+    val isDesktopSynced: Boolean = false
 )
 
 object ThemeSyncManager {
@@ -48,7 +49,8 @@ object ThemeSyncManager {
             userName = userName,
             userEmail = userEmail,
             userPhotoBase64 = userPhotoBase64,
-            logoBase64 = logoBase64
+            logoBase64 = logoBase64,
+            isDesktopSynced = true
         )
     }
 }

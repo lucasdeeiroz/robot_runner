@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
-    
+
     <shortcut
         android:shortcutId="shortcut_hardware_checkup"
         android:enabled="true"
@@ -9,23 +9,37 @@
         android:shortcutLongLabel="@string/shortcut_hw_long">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.robotrunner.companion"
-            android:targetClass="com.robotrunner.companion.MainActivity">
+            android:targetPackage="com.lucasdeeiroz.robotrunner"
+            android:targetClass="com.lucasdeeiroz.robotrunner.MainActivity">
             <extra android:name="shortcut_action" android:value="hardware_checkup" />
         </intent>
     </shortcut>
 
     <shortcut
-        android:shortcutId="shortcut_p2p_bridge"
+        android:shortcutId="shortcut_ui_inspector"
         android:enabled="true"
         android:icon="@mipmap/ic_launcher"
-        android:shortcutShortLabel="@string/shortcut_p2p_short"
-        android:shortcutLongLabel="@string/shortcut_p2p_long">
+        android:shortcutShortLabel="@string/shortcut_inspector_short"
+        android:shortcutLongLabel="@string/shortcut_inspector_long">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.robotrunner.companion"
-            android:targetClass="com.robotrunner.companion.MainActivity">
-            <extra android:name="shortcut_action" android:value="p2p_bridge" />
+            android:targetPackage="com.lucasdeeiroz.robotrunner"
+            android:targetClass="com.lucasdeeiroz.robotrunner.MainActivity">
+            <extra android:name="shortcut_action" android:value="ui_inspector" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_connect_server"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_connect_short"
+        android:shortcutLongLabel="@string/shortcut_connect_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.lucasdeeiroz.robotrunner"
+            android:targetClass="com.lucasdeeiroz.robotrunner.MainActivity">
+            <extra android:name="shortcut_action" android:value="connect_server" />
         </intent>
     </shortcut>
 

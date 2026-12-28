@@ -218,7 +218,7 @@ fun HomeSubTab(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "${hostState!!.osName.capitalize()} ${hostState!!.osVersion} • ${hostState!!.userName ?: stringResource(id = R.string.label_guest)}",
+                                text = "${hostState!!.osName.replaceFirstChar { it.uppercaseChar() }} ${hostState!!.osVersion} • ${hostState!!.userName ?: stringResource(id = R.string.label_guest)}",
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

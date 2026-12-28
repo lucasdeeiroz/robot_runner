@@ -61,45 +61,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.TabRowDefaults
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PlayArrow
 
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Build
+import com.lucasdeeiroz.robotrunner.settings.CompanionSettingsStore
+import com.lucasdeeiroz.robotrunner.settings.ThemeMode
 import com.lucasdeeiroz.robotrunner.ui.theme.RobotRunnerTheme
 import com.lucasdeeiroz.robotrunner.ui.components.glassmorphicBackground
-
-@Composable
-fun PlaceholderTabContent(title: String) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        androidx.compose.material3.Icon(
-            imageVector = Icons.Default.Info,
-            contentDescription = null,
-            modifier = Modifier.size(48.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = stringResource(id = R.string.msg_coming_soon, title),
-            fontSize = 18.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = stringResource(id = R.string.msg_feature_unavailable),
-            fontSize = 14.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 32.dp)
-        )
-    }
-}
 
 
 @Composable
@@ -110,28 +82,56 @@ fun HomePage(
     ipAddress: String,
     port: Int,
     onToggleServer: () -> Unit,
-    onLaunchDisplayTest: () -> Unit
+    onLaunchDisplayTest: () -> Unit,
+    shortcutAction: String? = null,
+    onShortcutConsumed: () -> Unit = {}
 ) {
     var currentSection by remember { mutableIntStateOf(0) } // 0: Home, 1: Run, 2: Toolbox
-    var subTabHome by remember { mutableIntStateOf(0) } // 0: Dashboard, 1: Connect, 2: Network
+    var subTabHome by remember { mutableIntStateOf(0) } // 0: Dashboard, 1: Connect
     var subTabRun by remember { mutableIntStateOf(0) } // 0: BDD, 1: Inspector, 2: Explorer
     var subTabToolbox by remember { mutableIntStateOf(0) } // 0: Logcat, 1: Perf, 2: Stopwatch, 3: Shell, 4: Apps, 5: Checkup
+    var activeOverlayPage by remember { mutableStateOf<String?>(null) } // null, "settings", "about"
     
     var profileMenuExpanded by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
 
     val themeState by com.lucasdeeiroz.robotrunner.sync.ThemeSyncManager.themeState.collectAsStateWithLifecycle()
+    val companionSettings by CompanionSettingsStore.settings.collectAsStateWithLifecycle()
+
+    LaunchedEffect(shortcutAction) {
+        when (shortcutAction) {
+            "hardware_checkup" -> {
+                activeOverlayPage = null
+                currentSection = 2
+                subTabToolbox = 5
+                onShortcutConsumed()
+            }
+            "ui_inspector" -> {
+                activeOverlayPage = null
+                currentSection = 1
+                subTabRun = 1
+                onShortcutConsumed()
+            }
+            "connect_server" -> {
+                activeOverlayPage = null
+                currentSection = 0
+                subTabHome = 1
+                onShortcutConsumed()
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         com.lucasdeeiroz.robotrunner.stopwatch.ScannerStopwatchEngine.navigateToScannerFlow.collect {
+            activeOverlayPage = null
             currentSection = 2
             subTabToolbox = 2
         }
     }
 
     BackHandler(
-        enabled = currentSection != 0 || subTabHome != 0 || subTabRun != 0 || subTabToolbox != 0
+        enabled = activeOverlayPage == null && (currentSection != 0 || subTabHome != 0 || subTabRun != 0 || subTabToolbox != 0)
     ) {
         when (currentSection) {
             0 -> if (subTabHome != 0) subTabHome = 0
@@ -140,10 +140,21 @@ fun HomePage(
             else -> currentSection = 0
         }
     }
-    
-    val primaryColorVal = try {
-        themeState.primaryColor?.let { colorStr ->
-            when (colorStr.lowercase()) {
+
+    val useDesktopOverride = companionSettings.syncDesktopTheme && themeState.isDesktopSynced
+    val resolvedDarkTheme = if (useDesktopOverride) {
+        themeState.theme == "dark"
+    } else {
+        when (companionSettings.themeMode) {
+            ThemeMode.SYSTEM -> isSystemInDarkTheme()
+            ThemeMode.LIGHT -> false
+            ThemeMode.DARK -> true
+        }
+    }
+
+    val primaryColorVal: Color? = if (useDesktopOverride && !themeState.primaryColor.isNullOrBlank()) {
+        try {
+            when (themeState.primaryColor!!.lowercase()) {
                 "blue" -> Color(0xFF4338CA)
                 "red" -> Color(0xFFE11D48)
                 "green" -> Color(0xFF059669)
@@ -151,15 +162,35 @@ fun HomePage(
                 "orange" -> Color(0xFFD97706)
                 "cyan" -> Color(0xFF0D9488)
                 "pink" -> Color(0xFFBE123C)
-                else -> Color(android.graphics.Color.parseColor(colorStr))
+                else -> Color(android.graphics.Color.parseColor(themeState.primaryColor))
             }
-        } ?: Color(0xFF6366F1)
-    } catch (e: Exception) { Color(0xFF6366F1) }
+        } catch (_: Exception) {
+            null
+        }
+    } else {
+        null
+    }
 
     RobotRunnerTheme(
-        darkTheme = themeState.theme == "dark",
-        dynamicPrimaryColor = primaryColorVal
+        darkTheme = resolvedDarkTheme,
+        dynamicPrimaryColor = primaryColorVal,
+        useDynamicColor = companionSettings.useDynamicColor
     ) {
+        when (activeOverlayPage) {
+            "settings" -> {
+                SettingsPage(onBack = { activeOverlayPage = null })
+                return@RobotRunnerTheme
+            }
+            "about" -> {
+                AboutPage(
+                    isServerRunning = isServerRunning,
+                    port = port,
+                    onBack = { activeOverlayPage = null }
+                )
+                return@RobotRunnerTheme
+            }
+        }
+
         val colorScheme = MaterialTheme.colorScheme
         Scaffold(
             contentWindowInsets = WindowInsets.safeDrawing,
@@ -299,8 +330,8 @@ fun HomePage(
                                         )
                                     },
                                     onClick = {
-                                        Toast.makeText(context, context.getString(R.string.msg_settings_soon), Toast.LENGTH_SHORT).show()
                                         profileMenuExpanded = false
+                                        activeOverlayPage = "settings"
                                     }
                                 )
                                 DropdownMenuItem(
@@ -313,8 +344,8 @@ fun HomePage(
                                         )
                                     },
                                     onClick = {
-                                        Toast.makeText(context, context.getString(R.string.msg_about_soon), Toast.LENGTH_SHORT).show()
                                         profileMenuExpanded = false
+                                        activeOverlayPage = "about"
                                     }
                                 )
                             }
