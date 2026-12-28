@@ -20,7 +20,8 @@ import { getCachedHistory, setCachedHistory, TestLog } from '@/lib/historyCache'
 import HistoryAIAnalysisModal from '@/components/organisms/HistoryAIAnalysisModal';
 import { AiButton } from "@/components/atoms/AiButton";
 import { auth } from '@/lib/firebase';
-import { fetchGlobalHistory, uploadTestToFirebase } from '@/lib/testHistorySync';
+import { fetchGlobalHistory, HISTORY_SINCE_KEY, selectLogsToUpload, uploadTestToFirebase } from '@/lib/testHistorySync';
+import { useCloudSync } from '@/lib/cloudSync/CloudSyncProvider';
 import { useAuth } from '@/lib/authStore';
 
 const formatDate = (dateStr: string) => {
@@ -96,6 +97,12 @@ export function HistorySubTab({ onNavigate }: HistorySubTabProps) {
     const [isHistoryNarrow, setIsHistoryNarrow] = useState(false);
     const abortControllerRef = useRef<AbortController | null>(null);
     const isFirstRun = useRef(true);
+    const { status: cloudSyncStatus } = useCloudSync();
+    const cloudSyncStatusRef = useRef(cloudSyncStatus);
+    useEffect(() => {
+        cloudSyncStatusRef.current = cloudSyncStatus;
+    }, [cloudSyncStatus]);
+
     const prevParamsRef = useRef({
         logsPath: settings.paths.logs,
         userId: user?.uid,
@@ -250,7 +257,15 @@ export function HistorySubTab({ onNavigate }: HistorySubTabProps) {
                     combinedLogs = merged.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
                     // Sync any unsynced local logs to Firebase
-                    const unsyncedLogs = filteredLocalLogs.filter((_, idx) => !matchedLocalIndices.has(idx));
+                    // (never while sync is off or waiting for a decision about another account's data)
+                    const canUpload = !['signed_out', 'disabled', 'account_changed'].includes(cloudSyncStatusRef.current);
+                    const unsyncedLogs = canUpload
+                        ? selectLogsToUpload(
+                            filteredLocalLogs.filter((_, idx) => !matchedLocalIndices.has(idx)),
+                            allGlobalLogs,
+                            localStorage.getItem(HISTORY_SINCE_KEY),
+                        )
+                        : [];
                     if (unsyncedLogs.length > 0) {
                         console.log(`[Sync] Found ${unsyncedLogs.length} unsynced local logs. Syncing in background...`);
                         Promise.all(

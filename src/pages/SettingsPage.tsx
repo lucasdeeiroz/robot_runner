@@ -53,6 +53,8 @@ import { LogoInput } from "@/components/molecules/LogoInput";
 import { ExpressiveLoading } from "@/components/atoms/ExpressiveLoading";
 
 import { useRemoteConfig } from "@/lib/RemoteConfigProvider";
+import { useAuth } from "@/lib/authStore";
+import { MAX_LOGO_LENGTH, withoutSecrets } from "@/lib/cloudSync/merge";
 
 interface SettingsPageProps {
     onNavigate?: (page: string) => void;
@@ -60,6 +62,7 @@ interface SettingsPageProps {
 
 export function SettingsPage({ onNavigate: _onNavigate }: SettingsPageProps) {
     const { settings, updateSetting, loading, profiles, activeProfileId, createProfile, importSettingsStore, switchProfile, renameProfile, deleteProfile, systemVersions, checkSystemVersions, systemCheckStatus, isNgrokEnabled, is_test_mode } = useSettings();
+    const { user } = useAuth();
 
     const { t } = useTranslation();
     const { sessions } = useTestSessions();
@@ -299,6 +302,13 @@ export function SettingsPage({ onNavigate: _onNavigate }: SettingsPageProps) {
 
 
 
+    const applyLogo = (key: 'customLogoLight' | 'customLogoDark', dataUri: string) => {
+        updateSetting(key, dataUri);
+        if (user && dataUri.length > MAX_LOGO_LENGTH) {
+            feedback.toast.raw.info(t('settings.logo.too_large_to_sync', 'This logo is larger than 220 KB, so it stays only on this device.'));
+        }
+    };
+
     const handleLogoUpload = async (key: 'customLogoLight' | 'customLogoDark') => {
         try {
             if (!isTauriRuntime()) {
@@ -317,7 +327,7 @@ export function SettingsPage({ onNavigate: _onNavigate }: SettingsPageProps) {
                     reader.onerror = () => reject(reader.error);
                     reader.readAsDataURL(picked);
                 });
-                if (dataUri) updateSetting(key, dataUri);
+                if (dataUri) applyLogo(key, dataUri);
                 return;
             }
             const selected = await open({
@@ -338,7 +348,7 @@ export function SettingsPage({ onNavigate: _onNavigate }: SettingsPageProps) {
                     const mime = ext === 'svg' ? 'image/svg+xml' : (ext === 'jpg' || ext === 'jpeg') ? 'image/jpeg' : 'image/png';
                     const dataUri = `data:${mime};base64,${base64}`;
 
-                    updateSetting(key, dataUri);
+                    applyLogo(key, dataUri);
                 } catch (readErr) {
                     feedback.toast.error("settings.logo.read_error");
                 }
@@ -544,17 +554,20 @@ export function SettingsPage({ onNavigate: _onNavigate }: SettingsPageProps) {
     const handleOpenSettingsFile = async () => {
         try {
             if (!isTauriRuntime()) {
-                const payload = JSON.stringify(settings, null, 2);
+                const payload = JSON.stringify({
+                    activeProfileId,
+                    profiles: Object.fromEntries(profiles.map(profile => [profile.id, { ...profile, settings: withoutSecrets(profile.settings) }])),
+                }, null, 2);
                 const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = `robot_runner_settings_${activeProfileId || 'default'}.json`;
+                a.download = `robot_runner_settings_${new Date().toISOString().slice(0, 10)}.json`;
                 document.body.appendChild(a);
                 a.click();
                 a.remove();
                 setTimeout(() => URL.revokeObjectURL(url), 5000);
-                feedback.toast.success(t('feedback.success', 'Settings exported'));
+                feedback.toast.raw.success(t('settings.profiles.exported', 'Profiles exported. API keys and tokens are not included.'));
                 return;
             }
             const appData = await appDataDir();

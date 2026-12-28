@@ -361,6 +361,16 @@ pub fn save_portable_settings(content: String) -> AppResult<bool> {
     Ok(false)
 }
 
+/// Reverts the escaping applied to report metadata. `&amp;` goes last so nothing is decoded twice.
+fn decode_html_entities(value: &str) -> String {
+    value
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&amp;", "&")
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct ReportFileInfo {
     pub name: String,
@@ -461,7 +471,7 @@ pub fn list_app_reports() -> AppResult<Vec<ReportFileInfo>> {
             if let Ok(content_snippet) = fs::read_to_string(&path) {
                 if let Some(start) = content_snippet.find("<title>") {
                     if let Some(end) = content_snippet[start + 7..].find("</title>") {
-                        title = Some(content_snippet[start + 7..start + 7 + end].trim().to_string());
+                        title = Some(decode_html_entities(content_snippet[start + 7..start + 7 + end].trim()));
                     }
                 }
 
@@ -471,7 +481,7 @@ pub fn list_app_reports() -> AppResult<Vec<ReportFileInfo>> {
                     if let Some(start) = content_snippet.find(&pattern) {
                         let val_start = start + pattern.len();
                         if let Some(end) = content_snippet[val_start..].find('"') {
-                            return Some(content_snippet[val_start..val_start + end].to_string());
+                            return Some(decode_html_entities(&content_snippet[val_start..val_start + end]));
                         }
                     }
                     None

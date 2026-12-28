@@ -1354,7 +1354,8 @@ export const es = {
                     error: "No se pudo sincronizar. Tus cambios están guardados en este dispositivo.",
                     account_changed: "Este dispositivo tiene perfiles de otra cuenta. Elige cómo continuar.",
                 },
-                local_only: "Las claves de API, los tokens y las rutas de carpetas permanecen solo en este dispositivo.",
+                local_only: "Las claves de API, los tokens y las rutas de carpetas permanecen solo en este dispositivo. Los argumentos de herramientas y los comandos guardados se sincronizan: no pongas contraseñas en ellos.",
+                oversized: 'El perfil "{{name}}" es demasiado grande para sincronizar. Usa logos más pequeños o listas más cortas; los demás perfiles siguen sincronizándose.',
                 retry: "Reintentar",
                 merge: "Agregarlos a esta cuenta",
                 replace: "Usar los datos de esta cuenta",
@@ -1362,6 +1363,7 @@ export const es = {
                 replace_description: "Los perfiles locales, incluidas las claves de API y las rutas de carpetas, se eliminarán de este dispositivo y se reemplazarán por los datos de la cuenta conectada. Esta acción no se puede deshacer.",
             },
             logo: {
+                too_large_to_sync: "Este logo supera los 220 KB, por lo que permanece solo en este dispositivo.",
                 read_error: "Error al leer archivo de logo. Intente de nuevo.",
                 select_error: "Error al seleccionar logo"
             },
@@ -1524,6 +1526,7 @@ export const es = {
             dir_label: "Directorio {{key}}",
             not_set: "No definido",
             profiles: {
+                exported: "Perfiles exportados. Las claves de API y los tokens no se incluyen.",
                 title: "Perfiles de Configuración",
                 create: "Crear Perfil",
                 rename: "Renombrar Perfil",
@@ -2505,6 +2508,8 @@ export const es = {
             logout: "Cerrar sesión",
             login_success: "¡Inicio de sesión exitoso!",
             login_error: "Error de autenticación. Inténtalo de nuevo.",
+            popup_blocked: "El navegador bloqueó la ventana de inicio de sesión. Permite las ventanas emergentes para este sitio e inténtalo de nuevo.",
+            unauthorized_domain: "Esta dirección no está autorizada para iniciar sesión. Contacta al administrador.",
             logout_success: "Sesión cerrada correctamente.",
             logout_error: "Error al cerrar sesión.",
             skip_login: "Continuar sin iniciar sesión",

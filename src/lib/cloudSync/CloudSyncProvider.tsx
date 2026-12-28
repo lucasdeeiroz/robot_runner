@@ -4,12 +4,13 @@ import { useAuth } from '@/lib/authStore';
 import { db } from '@/lib/firebase';
 import { getDefaultSettings, useSettings, type Profile } from '@/lib/settings';
 import {
-    applySyncedSettings, isLocalStoreReset, isSame, mergeThreeWay, planPush, pullProfiles, toSyncableSettings,
-    type BaseProfile, type Json, type RemoteProfile, type SyncProfile,
+    applySyncedSettings, isLocalStoreReset, isSame, mergePreferences, normalizeBase, planPush, pullProfiles, toSyncableSettings,
+    type BaseProfile, type RemoteProfile, type SyncProfile,
 } from './merge';
+import { HISTORY_SINCE_KEY } from '@/lib/testHistorySync';
 import { readPreferences, writePreferences } from './preferences';
 import {
-    deleteProfile, savePreferences, saveProfile, StaleRevisionError, watchPreferences, watchProfiles,
+    deleteProfile, ProfileTooLargeError, savePreferences, saveProfile, StaleRevisionError, watchPreferences, watchProfiles,
     type RemotePreferences,
 } from './remote';
 
@@ -26,6 +27,8 @@ interface CloudSyncContextType {
     status: CloudSyncStatus;
     enabled: boolean;
     lastSyncedAt: Date | null;
+    /** Name of the profile that does not fit in the cloud, when that is the error */
+    oversizedProfile: string | null;
     setEnabled: (enabled: boolean) => void;
     retry: () => void;
     resolveAccountChange: (choice: 'merge' | 'replace') => void;
@@ -42,14 +45,35 @@ const METADATA_KEY = 'cloud_sync_metadata';
 const ENABLED_KEY = 'cloud_sync_enabled';
 const PUSH_DELAY_MS = 1500;
 const PREFERENCES_POLL_MS = 10000;
+const RECONNECT_MIN_MS = 15000;
+const RECONNECT_MAX_MS = 300000;
 
-function loadMetadata(): SyncMetadata | null {
+/**
+ * The portable and installed apps may share localStorage but never settings. With shared metadata, one
+ * of them would read the other's profiles as deleted, so each settings file has its own.
+ */
+const metadataKey = (storeId: string) => `${METADATA_KEY}:${storeId}`;
+
+function loadMetadata(storeId: string): SyncMetadata | null {
     try {
-        const parsed = JSON.parse(localStorage.getItem(METADATA_KEY) ?? 'null') as SyncMetadata | null;
-        return parsed?.uid && parsed.profiles ? parsed : null;
+        const key = metadataKey(storeId);
+        const legacy = localStorage.getItem(METADATA_KEY);
+        if (legacy !== null) {
+            if (localStorage.getItem(key) === null) localStorage.setItem(key, legacy);
+            localStorage.removeItem(METADATA_KEY);
+        }
+        const parsed = JSON.parse(localStorage.getItem(key) ?? 'null') as SyncMetadata | null;
+        return parsed?.uid && parsed.profiles ? { ...parsed, profiles: normalizeBase(parsed.profiles) } : null;
     } catch {
         return null;
     }
+}
+
+/** Follows this device's own writes from the revision in a snapshot to the newest one */
+function latest<T extends { rev: string }>(replaced: Map<string, T>, value: T): T {
+    let current = value;
+    for (let next = replaced.get(current.rev); next; next = replaced.get(current.rev)) current = next;
+    return current;
 }
 
 const toSyncProfile = (profile: Profile): SyncProfile => ({
@@ -66,19 +90,21 @@ const CloudSyncContext = createContext<CloudSyncContextType | undefined>(undefin
 
 export function CloudSyncProvider({ children }: { children: ReactNode }) {
     const { user } = useAuth();
-    const { profiles, hasHydrated, replaceProfiles } = useSettings();
+    const { profiles, hasHydrated, replaceProfiles, ensureSaved, getStoreId } = useSettings();
     const uid = user?.uid ?? null;
 
     const [enabled, setEnabledState] = useState(() => localStorage.getItem(ENABLED_KEY) !== 'false');
     const [activity, setActivity] = useState<'syncing' | 'synced' | 'error' | 'account_changed'>('syncing');
     const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
+    const [oversizedProfile, setOversizedProfile] = useState<string | null>(null);
     const [session, setSession] = useState(0); // Bumped to restart the listeners
+    const reconnectDelayRef = useRef(RECONNECT_MIN_MS);
 
     const profilesRef = useRef(profiles);
-    const replaceProfilesRef = useRef(replaceProfiles);
+    const storeRef = useRef({ replaceProfiles, ensureSaved, getStoreId });
     useLayoutEffect(() => {
         profilesRef.current = profiles;
-        replaceProfilesRef.current = replaceProfiles;
+        storeRef.current = { replaceProfiles, ensureSaved, getStoreId };
     });
 
     const requestSyncRef = useRef<() => void>(() => undefined);
@@ -88,13 +114,15 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
         const firestore = db;
 
         const pristine = toSyncProfile(createPristineProfile());
-        let metadata: SyncMetadata = loadMetadata() ?? { uid, profiles: {}, preferences: null };
+        const storeId = storeRef.current.getStoreId();
+        const emptyMetadata = (): SyncMetadata => ({ uid, profiles: {}, preferences: null });
+        let metadata: SyncMetadata = loadMetadata(storeId) ?? emptyMetadata();
         if (metadata.uid !== uid) {
             setActivity('account_changed');
             return;
         }
         if (isLocalStoreReset(toSyncProfiles(profilesRef.current), metadata.profiles, pristine)) {
-            metadata = { uid, profiles: {}, preferences: null };
+            metadata = emptyMetadata();
         }
 
         let active = true;
@@ -103,14 +131,30 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
         // Undefined until the first server snapshot arrives
         let remoteProfiles: Record<string, RemoteProfile> | undefined;
         let remotePreferences: RemotePreferences | null | undefined;
+        let disconnected = false;
+        let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+        // What this device wrote, by the revision it replaced: a snapshot taken before the write may
+        // arrive after it and must not undo it
+        const replacedProfiles = new Map<string, RemoteProfile>();
+        const replacedPreferences = new Map<string, RemotePreferences>();
         setActivity('syncing');
 
-        const persistMetadata = () => localStorage.setItem(METADATA_KEY, JSON.stringify(metadata));
+        const persistMetadata = () => localStorage.setItem(metadataKey(storeId), JSON.stringify(metadata));
 
         const fail = (error: unknown) => {
             if (!active) return;
             console.error('[CloudSync] Sync failed:', error);
+            setOversizedProfile(error instanceof ProfileTooLargeError ? error.profileName : null);
             setActivity('error');
+        };
+
+        // Firestore never revives a listener after an error, so all of them are created again
+        const handleListenerError = (error: unknown) => {
+            if (!active || disconnected) return;
+            disconnected = true;
+            fail(error);
+            reconnectTimer = setTimeout(() => setSession(current => current + 1), reconnectDelayRef.current);
+            reconnectDelayRef.current = Math.min(reconnectDelayRef.current * 2, RECONNECT_MAX_MS);
         };
 
         const pull = async (cloud: Record<string, RemoteProfile>, cloudPreferences: RemotePreferences | null) => {
@@ -134,50 +178,61 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
                 });
                 // The next render only comes later; the push below must already see what was applied
                 profilesRef.current = next;
-                await replaceProfilesRef.current(next);
+                await storeRef.current.replaceProfiles(next);
             }
 
             if (cloudPreferences && cloudPreferences.rev !== metadata.preferences?.rev) {
-                const mine = readPreferences();
-                const base = metadata.preferences?.values;
-                // On the first sync the cloud wins, and keys that only exist here are kept
-                writePreferences(base
-                    ? mergeThreeWay(base, mine, cloudPreferences.values) as Json
-                    : { ...mine, ...cloudPreferences.values });
+                writePreferences(mergePreferences(metadata.preferences?.values, readPreferences(), cloudPreferences.values));
             }
 
-            // Saved last: if the app closes midway, the merge simply runs again
+            // Saved last, and only once the profiles are on disk: metadata ahead of them would make the
+            // next start upload old values and delete cloud profiles that were never saved here
+            await storeRef.current.ensureSaved();
             metadata = { uid, profiles: result.base, preferences: cloudPreferences ?? metadata.preferences };
             if (active) persistMetadata();
         };
 
         const push = async (cloud: Record<string, RemoteProfile>, cloudPreferences: RemotePreferences | null) => {
-            for (const operation of planPush(toSyncProfiles(profilesRef.current), metadata.profiles)) {
+            const local = toSyncProfiles(profilesRef.current);
+            await storeRef.current.ensureSaved();
+
+            const errors: unknown[] = [];
+            for (const operation of planPush(local, metadata.profiles)) {
                 if (!active) return;
                 const expectedRev = cloud[operation.id]?.rev ?? null;
-                if (operation.type === 'save') {
-                    const rev = await saveProfile(firestore, uid, operation.id, expectedRev, operation.data);
-                    metadata.profiles[operation.id] = { rev, data: operation.data };
-                    cloud[operation.id] = { rev, deleted: false, data: operation.data };
-                } else {
-                    const rev = await deleteProfile(firestore, uid, operation.id, expectedRev);
-                    delete metadata.profiles[operation.id];
-                    cloud[operation.id] = { rev, deleted: true, data: null };
+                try {
+                    if (operation.type === 'save') {
+                        const rev = await saveProfile(firestore, uid, operation.id, expectedRev, operation.data);
+                        metadata.profiles[operation.id] = { rev, data: operation.data };
+                        cloud[operation.id] = { rev, deleted: false, data: operation.data };
+                    } else {
+                        const rev = await deleteProfile(firestore, uid, operation.id, expectedRev);
+                        delete metadata.profiles[operation.id];
+                        cloud[operation.id] = { rev, deleted: true, data: null };
+                    }
+                } catch (error) {
+                    errors.push(error); // One rejected profile must not hold back the others
+                    continue;
                 }
+                if (expectedRev !== null) replacedProfiles.set(expectedRev, cloud[operation.id]);
                 if (active) persistMetadata();
             }
 
             const values = readPreferences();
             if (active && !isSame(values, metadata.preferences?.values ?? {})) {
-                const rev = await savePreferences(firestore, uid, cloudPreferences?.rev ?? null, values);
+                const expectedRev = cloudPreferences?.rev ?? null;
+                const rev = await savePreferences(firestore, uid, expectedRev, values);
                 metadata.preferences = { rev, values };
-                remotePreferences = metadata.preferences;
+                if (expectedRev !== null) replacedPreferences.set(expectedRev, metadata.preferences);
+                else remotePreferences ??= metadata.preferences;
                 if (active) persistMetadata();
             }
+
+            if (errors.length > 0) throw errors.find(error => !(error instanceof StaleRevisionError)) ?? errors[0];
         };
 
         const sync = async () => {
-            if (!active || !remoteProfiles || remotePreferences === undefined) return;
+            if (!active || disconnected || !remoteProfiles || remotePreferences === undefined) return;
             if (running) {
                 rerun = true;
                 return;
@@ -186,11 +241,14 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
             rerun = false;
             try {
                 setActivity('syncing');
-                const cloud = remoteProfiles;
-                const cloudPreferences = remotePreferences;
+                const cloud = Object.fromEntries(Object.entries(remoteProfiles)
+                    .map(([id, profile]) => [id, latest(replacedProfiles, profile)]));
+                const cloudPreferences = remotePreferences && latest(replacedPreferences, remotePreferences);
                 await pull(cloud, cloudPreferences);
                 await push(cloud, cloudPreferences);
-                if (active) {
+                if (active && !disconnected) {
+                    reconnectDelayRef.current = RECONNECT_MIN_MS;
+                    setOversizedProfile(null);
                     setActivity('synced');
                     setLastSyncedAt(new Date());
                 }
@@ -209,8 +267,14 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
             pushTimer = setTimeout(() => void sync(), PUSH_DELAY_MS);
         };
 
-        const stopProfiles = watchProfiles(firestore, uid, data => { remoteProfiles = data; void sync(); }, fail);
-        const stopPreferences = watchPreferences(firestore, uid, data => { remotePreferences = data; void sync(); }, fail);
+        const stopProfiles = watchProfiles(firestore, uid, data => {
+            remoteProfiles = data;
+            void sync();
+        }, handleListenerError);
+        const stopPreferences = watchPreferences(firestore, uid, data => {
+            remotePreferences = data;
+            void sync();
+        }, handleListenerError);
 
         // Tool preferences are written straight to localStorage, which has no same-tab change event
         const preferencesTimer = setInterval(() => {
@@ -222,6 +286,7 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
         return () => {
             active = false;
             clearTimeout(pushTimer);
+            clearTimeout(reconnectTimer);
             clearInterval(preferencesTimer);
             window.removeEventListener('online', handleOnline);
             requestSyncRef.current = () => undefined;
@@ -246,19 +311,21 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
             if (choice === 'replace') {
                 const pristineProfiles = [createPristineProfile()];
                 profilesRef.current = pristineProfiles;
-                await replaceProfilesRef.current(pristineProfiles);
+                await storeRef.current.replaceProfiles(pristineProfiles);
                 writePreferences({});
+                // Logs on this device belong to the previous account
+                localStorage.setItem(HISTORY_SINCE_KEY, new Date().toISOString());
             }
-            localStorage.removeItem(METADATA_KEY);
+            localStorage.removeItem(metadataKey(storeRef.current.getStoreId()));
             setSession(current => current + 1);
-        })();
+        })().catch(error => console.error('[CloudSync] Could not switch accounts:', error));
     }, []);
 
     const status: CloudSyncStatus = !uid || !db ? 'signed_out' : !enabled ? 'disabled' : activity;
 
     const value = useMemo(
-        () => ({ status, enabled, lastSyncedAt, setEnabled, retry, resolveAccountChange }),
-        [status, enabled, lastSyncedAt, setEnabled, retry, resolveAccountChange],
+        () => ({ status, enabled, lastSyncedAt, oversizedProfile, setEnabled, retry, resolveAccountChange }),
+        [status, enabled, lastSyncedAt, oversizedProfile, setEnabled, retry, resolveAccountChange],
     );
     return <CloudSyncContext.Provider value={value}>{children}</CloudSyncContext.Provider>;
 }

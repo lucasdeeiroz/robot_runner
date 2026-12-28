@@ -623,7 +623,7 @@ export function ReportsSubTab() {
                                 title="Report Preview"
                                 srcDoc={previewReport?.html || ''}
                                 className="w-full h-full border-none"
-                                sandbox="allow-scripts allow-same-origin"
+                                sandbox="allow-scripts"
                             />
                         )}
                     </div>

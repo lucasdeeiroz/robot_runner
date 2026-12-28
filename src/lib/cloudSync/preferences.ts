@@ -29,10 +29,23 @@ export function readPreferences(): Json {
     return preferences;
 }
 
+const APPLIED_EVENT = 'cloud-preferences-applied';
+
 export function writePreferences(preferences: Json): void {
+    let changed = false;
     for (const key of SYNCED_KEYS) {
         const value = preferences[key];
-        if (typeof value === 'string') localStorage.setItem(key, value);
-        else localStorage.removeItem(key);
+        const next = typeof value === 'string' ? value : null;
+        if (localStorage.getItem(key) === next) continue;
+        changed = true;
+        if (next === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, next);
     }
+    if (changed) window.dispatchEvent(new Event(APPLIED_EVENT));
+}
+
+/** Screens keep these values in state: without reloading them they would save the old ones back */
+export function onPreferencesApplied(listener: () => void): () => void {
+    window.addEventListener(APPLIED_EVENT, listener);
+    return () => window.removeEventListener(APPLIED_EVENT, listener);
 }

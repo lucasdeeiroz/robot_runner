@@ -5,7 +5,9 @@ import { invoke, isTauriRuntime, localBridge, webUsbAdb } from './transport';
 import { feedback } from './feedback';
 import { checkForUpdates, UpdateInfo } from './updater';
 import { getRemoteString } from './remoteConfig';
-import { SECRET_PATHS } from './cloudSync/merge';
+import { isSame, SECRET_PATHS } from './cloudSync/merge';
+import { addImportedProfiles } from './profileImport';
+import { WEB_SETTINGS_KEY } from './transport/storageKeys';
 import { DEFAULT_GEMINI_MODEL, isDeprecatedGeminiModel, resolveActiveGeminiModel } from './dashboard/geminiCatalog';
 
 export interface SystemVersions {
@@ -338,6 +340,8 @@ export interface Profile {
 }
 
 interface SettingsStoreData {
+    /** Identifies this settings file, so sync state is never applied to another one */
+    storeId?: string;
     activeProfileId: string;
     profiles: Record<string, Profile>;
 }
@@ -564,6 +568,9 @@ interface SettingsContextType {
     createProfile: (name: string, initialSettings?: Partial<AppSettings>) => void;
     importSettingsStore: (importedData: any) => void;
     /** Replaces every profile, keeping the active one when it still exists. Resolves once saved. */
+    /** Resolves once every change so far is stored; rejects when it cannot be */
+    ensureSaved: () => Promise<void>;
+    getStoreId: () => string;
     replaceProfiles: (profiles: Profile[]) => Promise<void>;
     switchProfile: (id: string) => void;
     renameProfile: (id: string, name: string) => void;
@@ -648,6 +655,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
         try {
             let saved: SettingsStoreData | null = null;
+            let readFailed = false;
             try {
                 const portableJson = await invoke<string | null>('get_portable_settings');
                 if (portableJson) {
@@ -656,6 +664,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
                     console.info("[Settings] Loaded portable/web settings.");
                 }
             } catch (err) {
+                readFailed = true;
                 if (isTauriRuntime()) {
                     console.warn("[Settings] Portable settings check error:", err);
                 }
@@ -667,6 +676,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
             clearTimeout(safetyTimer);
 
             if (saved) {
+                if (saved.storeId) storeIdRef.current = saved.storeId;
                 let decryptedSaved = saved;
                 try {
                     decryptedSaved = await processStoreDataSecrets(saved, 'decrypt');
@@ -707,6 +717,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
                     }
 
                     setStoreData(migrated);
+                    if (!saved.storeId) saveStore(migrated);
                 } else {
                     // It's the old flat format. Migrate to Default Profile.
                     console.info("Migrating legacy settings to Default Profile...");
@@ -741,6 +752,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
                         invoke('sync_workspace_permissions', { paths: sanitizedPaths }).catch(console.error);
                     }
                 }
+            } else if (!readFailed) {
+                // First run: stores the id of this settings file, which the sync state depends on
+                saveStore(storeData);
             }
 
         } catch (e) {
@@ -762,21 +776,49 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
             .catch(e => console.error("[Security] Sync failed:", e));
     };
 
+    const storeIdRef = useRef<string>(uuidv4());
+    const latestDataRef = useRef<SettingsStoreData | null>(null);
+    const savedDataRef = useRef<SettingsStoreData | null>(null);
+    const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
+
+    const writeLatest = async () => {
+        const data = latestDataRef.current;
+        if (!data || data === savedDataRef.current) return;
+        const encryptedData = await processStoreDataSecrets({ ...data, storeId: storeIdRef.current }, 'encrypt');
+        const jsonStr = JSON.stringify({ app_config: encryptedData }, null, 2);
+        const wasPortable = await invoke<boolean>('save_portable_settings', { content: jsonStr });
+        if (!wasPortable && isTauriRuntime()) {
+            await store.set('app_config', encryptedData);
+            await store.save();
+        }
+        savedDataRef.current = data;
+    };
+
+    // Saves run one at a time: overlapping ones could finish out of order and keep the older data
+    const ensureSaved = (): Promise<void> => {
+        const save = saveQueueRef.current.then(writeLatest);
+        saveQueueRef.current = save.catch(() => undefined);
+        return save;
+    };
+
     const saveStore = async (data: SettingsStoreData) => {
+        latestDataRef.current = data;
         try {
-            const encryptedData = await processStoreDataSecrets(data, 'encrypt');
-            const jsonStr = JSON.stringify({ app_config: encryptedData }, null, 2);
-            const wasPortable = await invoke<boolean>('save_portable_settings', { content: jsonStr });
-            if (!wasPortable && isTauriRuntime()) {
-                await store.set('app_config', encryptedData);
-                await store.save();
-            }
+            await ensureSaved();
         } catch (e) {
-            if (isTauriRuntime()) {
-                feedback.toast.error("settings.save_error", e);
-            }
+            feedback.toast.error("settings.save_error", e);
         }
     };
+
+    // Another tab saved: without reloading, this one would write its older profiles over them
+    useEffect(() => {
+        if (isTauriRuntime()) return;
+        const handleStorage = (event: StorageEvent) => {
+            if (event.key === WEB_SETTINGS_KEY && event.newValue !== null) void loadSettings();
+        };
+        window.addEventListener('storage', handleStorage);
+        return () => window.removeEventListener('storage', handleStorage);
+    }, []);
 
     const updateSetting = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
         setStoreData((currentStoreData) => {
@@ -904,6 +946,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
                 }
             }
 
+            // Added to the existing profiles: replacing them would also delete them from the account
+            const isFresh = Object.keys(storeData.profiles).length === 1 && !!storeData.profiles.default
+                && isSame(storeData.profiles.default, { id: 'default', name: 'Default', settings: getDefaultSettings() });
+            migrated = isFresh ? migrated : addImportedProfiles(storeData, migrated, uuidv4);
             setStoreData(migrated);
             saveStore(migrated);
 
@@ -929,7 +975,13 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
             profiles: Object.fromEntries(profiles.map(p => [p.id, { ...p, settings: deepMerge(getDefaultSettings(), p.settings) }]))
         };
         setStoreData(newData);
-        await saveStore(newData);
+        latestDataRef.current = newData;
+        try {
+            await ensureSaved();
+        } catch (e) {
+            feedback.toast.error("settings.save_error", e);
+            throw e;
+        }
     };
 
     const switchProfile = (id: string) => {
@@ -1157,6 +1209,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
             createProfile,
             importSettingsStore,
             replaceProfiles,
+            ensureSaved,
+            getStoreId: () => storeIdRef.current,
             switchProfile,
             renameProfile,
             deleteProfile,

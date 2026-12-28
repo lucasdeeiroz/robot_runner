@@ -1,3 +1,4 @@
+import { WEB_SETTINGS_KEY } from "./storageKeys";
 import type { Device } from "@/lib/types";
 import { emitWebEvent } from "./eventBus";
 import { webUsbAdb, type WebUsbStreamHandle } from "./webUsbAdb";
@@ -34,7 +35,6 @@ const activeShellCommands = new Map<string, WebUsbStreamHandle>();
 const screenRecordingStreams = new Map<string, WebUsbStreamHandle>();
 const performanceIntervals = new Map<string, ReturnType<typeof setInterval>>();
 
-const WEB_SETTINGS_KEY = "robot_runner_web_settings_v1";
 const WEB_REPORTS_KEY = "robot_runner_web_reports_v1";
 const WEB_VFS_PREFIX = "robot_runner_web_vfs:";
 

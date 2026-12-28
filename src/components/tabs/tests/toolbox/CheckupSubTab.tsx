@@ -1,3 +1,5 @@
+import { escapeHtml } from '@/lib/html';
+import { onPreferencesApplied } from '@/lib/cloudSync/preferences';
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@/lib/transport';
@@ -959,10 +961,10 @@ export const CheckupSubTab = ({ selectedDevice, isTestRunning, allowActionsDurin
         const stored = localStorage.getItem('checkup_packageFilterPrefixes');
         return stored ? JSON.parse(stored) : ['android', 'com.android', 'com.google'];
     });
-    const [propsFilterMode] = useState<'exclude' | 'include'>(() => {
+    const [propsFilterMode, setPropsFilterMode] = useState<'exclude' | 'include'>(() => {
         return (localStorage.getItem('checkup_propsFilterMode') as any) || 'exclude';
     });
-    const [propsFilterPrefixes] = useState<string[]>(() => {
+    const [propsFilterPrefixes, setPropsFilterPrefixes] = useState<string[]>(() => {
         const stored = localStorage.getItem('checkup_propsFilterPrefixes');
         return stored ? JSON.parse(stored) : ['ro.soc.model'];
     });
@@ -1004,6 +1006,18 @@ export const CheckupSubTab = ({ selectedDevice, isTestRunning, allowActionsDurin
         reportShowUiTexts, reportShowInteractiveTests, packageFilterMode, packageFilterPrefixes,
         propsFilterMode, propsFilterPrefixes, basePropsPrefixes
     ]);
+
+    useEffect(() => onPreferencesApplied(() => {
+        setPackageFilterMode(localStorage.getItem('checkup_packageFilterMode') === 'include' ? 'include' : 'exclude');
+        setPropsFilterMode(localStorage.getItem('checkup_propsFilterMode') === 'include' ? 'include' : 'exclude');
+        const reloadList = (key: string, apply: (list: string[]) => void) => {
+            const stored = localStorage.getItem(key);
+            if (stored) apply(JSON.parse(stored) as string[]);
+        };
+        reloadList('checkup_packageFilterPrefixes', setPackageFilterPrefixes);
+        reloadList('checkup_propsFilterPrefixes', setPropsFilterPrefixes);
+        reloadList('checkup_basePropsPrefixes', setBasePropsPrefixes);
+    }), []);
 
     // Standard checks based on POS Checklist
     const [checkResults, setCheckResults] = useState<Record<string, { status: 'idle' | 'running' | 'correct' | 'incorrect', found?: string, goldenExpected?: string, isGoldenMatch?: boolean }>>(() => cachedCheckup?.checkResults ?? {});
@@ -2176,10 +2190,11 @@ export const CheckupSubTab = ({ selectedDevice, isTestRunning, allowActionsDurin
 <html lang="${t('language', 'en')}">
 <head>
     <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
     <meta name="report-result" content="${effectiveReportResult}">
-    <meta name="report-analyst" content="${reportAnalystName}">
-    <meta name="report-comments" content="${reportComments.trim().replace(/"/g, '&quot;')}">
-    <title>${t('toolbox.checkup.report_title', 'Device Checkup Report')} - ${deviceName} - ${selectedDevice}</title>
+    <meta name="report-analyst" content="${escapeHtml(reportAnalystName)}">
+    <meta name="report-comments" content="${escapeHtml(reportComments.trim())}">
+    <title>${t('toolbox.checkup.report_title', 'Device Checkup Report')} - ${escapeHtml(deviceName)} - ${escapeHtml(selectedDevice)}</title>
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 2rem; max-width: 1200px; margin: 0 auto; color: #333; }
         h1, h2 { color: #111; }
@@ -2204,12 +2219,12 @@ export const CheckupSubTab = ({ selectedDevice, isTestRunning, allowActionsDurin
     </style>
 </head>
 <body>
-    ${settings.customLogoLight ? `<img src="${settings.customLogoLight}" alt="Logo" style="max-height: 48px; margin-bottom: 1rem;" />` : ''}
+    ${settings.customLogoLight ? `<img src="${escapeHtml(settings.customLogoLight)}" alt="Logo" style="max-height: 48px; margin-bottom: 1rem;" />` : ''}
     <div class="header-box">
         <div style="flex: 1; min-width: 0; margin-right: 1.5rem;">
             <h1 style="margin: 0 0 0.5rem 0;">${t('toolbox.checkup.report_title', 'Device Checkup Report')}</h1>
             <div style="font-size: 0.9rem; color: #666;">
-                <strong>${t('toolbox.checkup.report.analyst', 'Analyst')}:</strong> <span style="font-weight: 600; color: #111;">${reportAnalystName || 'N/A'}</span> &bull; 
+                <strong>${t('toolbox.checkup.report.analyst', 'Analyst')}:</strong> <span style="font-weight: 600; color: #111;">${escapeHtml(reportAnalystName || 'N/A')}</span> &bull; 
                 <strong>${t('toolbox.checkup.date', 'Date')}:</strong> ${new Date().toLocaleString()}
             </div>
             <div style="display: flex; gap: 1.5rem; align-items: flex-start; margin-top: 8px; padding: 10px 14px; background: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0;">
@@ -2219,13 +2234,13 @@ export const CheckupSubTab = ({ selectedDevice, isTestRunning, allowActionsDurin
                 </div>
                 <div style="flex: 1; min-width: 0;">
                     <strong style="display: block; font-size: 0.72rem; text-transform: uppercase; color: #64748b; margin-bottom: 3px;">${t('toolbox.checkup.report.comments', 'Comments / Observations')}</strong>
-                    <div style="font-size: 0.85rem; color: #334155; white-space: pre-wrap;">${reportComments.trim() ? reportComments.trim().replace(/</g, '&lt;').replace(/>/g, '&gt;') : '<em style="color: #94a3b8;">' + t('toolbox.checkup.report.no_comments', 'No comments recorded.') + '</em>'}</div>
+                    <div style="font-size: 0.85rem; color: #334155; white-space: pre-wrap;">${reportComments.trim() ? escapeHtml(reportComments.trim()) : '<em style="color: #94a3b8;">' + t('toolbox.checkup.report.no_comments', 'No comments recorded.') + '</em>'}</div>
                 </div>
             </div>
         </div>
         <div style="text-align: right; font-size: 0.9rem; flex-shrink: 0;">
-            <strong>${t('toolbox.checkup.device_name', 'Device Name')}:</strong> ${deviceName}<br>
-            <strong>${t('toolbox.checkup.device_udid', 'Device UDID')}:</strong> <code>${selectedDevice}</code><br>
+            <strong>${t('toolbox.checkup.device_name', 'Device Name')}:</strong> ${escapeHtml(deviceName)}<br>
+            <strong>${t('toolbox.checkup.device_udid', 'Device UDID')}:</strong> <code>${escapeHtml(selectedDevice)}</code><br>
             <div style="margin-top: 6px;"><span class="badge-verified">&#10004; ${t('toolbox.checkup.all_sections_verified', 'All Included Sections Attested & Verified')}</span></div>
         </div>
     </div>
@@ -2273,9 +2288,9 @@ export const CheckupSubTab = ({ selectedDevice, isTestRunning, allowActionsDurin
 
                             html += `
                                 <tr>
-                                    <td><code>${c.key}</code></td>
-                                    <td><code>${c.expected}</code></td>
-                                    <td><code class="${c.isMatch ? 'success' : (c.isExtra ? 'warning' : 'error')}">${c.found || '-'}</code></td>
+                                    <td><code>${escapeHtml(c.key)}</code></td>
+                                    <td><code>${escapeHtml(c.expected)}</code></td>
+                                    <td><code class="${c.isMatch ? 'success' : (c.isExtra ? 'warning' : 'error')}">${escapeHtml(c.found || '-')}</code></td>
                                     <td class="${c.isMatch ? 'success' : (c.isExtra ? 'warning' : 'error')}">${statusText}</td>
                                 </tr>
                             `;
@@ -2305,8 +2320,8 @@ export const CheckupSubTab = ({ selectedDevice, isTestRunning, allowActionsDurin
                         filteredEntries.forEach(([key, val]) => {
                             html += `
                                 <tr>
-                                    <td><code>${key}</code></td>
-                                    <td><code>${val}</code></td>
+                                    <td><code>${escapeHtml(key)}</code></td>
+                                    <td><code>${escapeHtml(val)}</code></td>
                                 </tr>
                             `;
                         });
@@ -2355,9 +2370,9 @@ export const CheckupSubTab = ({ selectedDevice, isTestRunning, allowActionsDurin
                         filteredComps.forEach(p => {
                             html += `
                                 <tr>
-                                    <td><code>${p.name}</code></td>
-                                    <td><code>${p.goldenVersion || '-'}</code></td>
-                                    <td><code class="${p.isMatch ? 'success' : 'error'}">${p.deviceVersion || '-'}</code></td>
+                                    <td><code>${escapeHtml(p.name)}</code></td>
+                                    <td><code>${escapeHtml(p.goldenVersion || '-')}</code></td>
+                                    <td><code class="${p.isMatch ? 'success' : 'error'}">${escapeHtml(p.deviceVersion || '-')}</code></td>
                                     <td class="${p.isMatch ? 'success' : 'error'}">${p.isMatch ? t('toolbox.checkup.status_match', 'Match') : (p.isMissing ? t('toolbox.checkup.status_missing', 'Missing') : t('toolbox.checkup.status_extra', 'Extra'))}</td>
                                 </tr>
                             `;
@@ -2384,8 +2399,8 @@ export const CheckupSubTab = ({ selectedDevice, isTestRunning, allowActionsDurin
                     filteredPkgs.forEach(p => {
                         html += `
                             <tr>
-                                <td><code>${p.name}</code></td>
-                                <td><code>${p.version || '-'}</code></td>
+                                <td><code>${escapeHtml(p.name)}</code></td>
+                                <td><code>${escapeHtml(p.version || '-')}</code></td>
                                 <td>${p.is_system ? t('toolbox.checkup.system', 'System') : t('toolbox.checkup.user', 'User')}</td>
                             </tr>
                         `;
@@ -2447,10 +2462,10 @@ export const CheckupSubTab = ({ selectedDevice, isTestRunning, allowActionsDurin
 
                     html += `
                         <tr>
-                            <td><strong>${c.name}</strong><br><code>${c.command.join(' ')}</code></td>
+                            <td><strong>${escapeHtml(c.name)}</strong><br><code>${escapeHtml(c.command.join(' '))}</code></td>
                             <td>
-                                ${checkResults[c.id]?.goldenExpected !== undefined ? `<div>${t('toolbox.checkup.expected', 'Expected')}: <code>${checkResults[c.id]?.goldenExpected}</code></div>` : ''}
-                                <div>${t('toolbox.checkup.found', 'Found')}: <code class="${statusClass}">${c.found || '-'}</code></div>
+                                ${checkResults[c.id]?.goldenExpected !== undefined ? `<div>${t('toolbox.checkup.expected', 'Expected')}: <code>${escapeHtml(checkResults[c.id]?.goldenExpected)}</code></div>` : ''}
+                                <div>${t('toolbox.checkup.found', 'Found')}: <code class="${statusClass}">${escapeHtml(c.found || '-')}</code></div>
                             </td>
                             <td class="${statusClass}">${statusText}</td>
                         </tr>
@@ -2509,10 +2524,10 @@ export const CheckupSubTab = ({ selectedDevice, isTestRunning, allowActionsDurin
 
                     html += `
                         <tr>
-                            <td><strong>${c.name}</strong><br><code>${c.command.join(' ')}</code></td>
+                            <td><strong>${escapeHtml(c.name)}</strong><br><code>${escapeHtml(c.command.join(' '))}</code></td>
                             <td>
-                                ${additionalCheckResults[c.id]?.goldenExpected !== undefined ? `<div>${t('toolbox.checkup.expected', 'Expected')}: <code>${additionalCheckResults[c.id]?.goldenExpected}</code></div>` : ''}
-                                <div>${t('toolbox.checkup.found', 'Found')}: <code>${c.found || '-'}</code></div>
+                                ${additionalCheckResults[c.id]?.goldenExpected !== undefined ? `<div>${t('toolbox.checkup.expected', 'Expected')}: <code>${escapeHtml(additionalCheckResults[c.id]?.goldenExpected)}</code></div>` : ''}
+                                <div>${t('toolbox.checkup.found', 'Found')}: <code>${escapeHtml(c.found || '-')}</code></div>
                             </td>
                             <td class="${statusClass}">${statusText}</td>
                         </tr>
@@ -2562,8 +2577,8 @@ export const CheckupSubTab = ({ selectedDevice, isTestRunning, allowActionsDurin
 
                         html += `
                             <tr>
-                                <td><strong>${s.name}</strong></td>
-                                <td><code>${s.targetPackage || '-'}</code></td>
+                                <td><strong>${escapeHtml(s.name)}</strong></td>
+                                <td><code>${escapeHtml(s.targetPackage || '-')}</code></td>
                                 <td>${r ? `${t('common.passed', 'Passed')}: ${r.passedScenarios}, ${t('common.failed', 'Failed')}: ${r.failedScenarios}` : '-'}</td>
                                 <td class="${statusClass}">${statusText}</td>
                             </tr>
@@ -2621,7 +2636,7 @@ export const CheckupSubTab = ({ selectedDevice, isTestRunning, allowActionsDurin
 
                         let valueHtml = '';
                         if (m.type === 'image' && m.valueImageBase64) {
-                            valueHtml = `<img src="${m.valueImageBase64}" class="manual-img" alt="${m.name}" />`;
+                            valueHtml = `<img src="${escapeHtml(m.valueImageBase64)}" class="manual-img" alt="${escapeHtml(m.name)}" />`;
                             const hasExtracted = m.extractedTexts && m.extractedTexts.length > 0;
                             const hasExpected = m.expectedTexts && m.expectedTexts.length > 0;
                             if (hasExtracted || hasExpected) {
@@ -2642,29 +2657,29 @@ export const CheckupSubTab = ({ selectedDevice, isTestRunning, allowActionsDurin
                                         const statusClass = d.status === 'match' ? 'success' : (d.status === 'extra' ? 'info' : 'error');
                                         valueHtml += `
                                             <tr>
-                                                <td style="padding: 3px 6px; border-bottom: 1px solid #f1f5f9; word-break: break-all; color: #64748b;">${exp}</td>
-                                                <td style="padding: 3px 6px; border-bottom: 1px solid #f1f5f9; word-break: break-all;" class="${statusClass}">${fnd}</td>
+                                                <td style="padding: 3px 6px; border-bottom: 1px solid #f1f5f9; word-break: break-all; color: #64748b;">${escapeHtml(exp)}</td>
+                                                <td style="padding: 3px 6px; border-bottom: 1px solid #f1f5f9; word-break: break-all;" class="${statusClass}">${escapeHtml(fnd)}</td>
                                             </tr>`;
                                     });
                                     valueHtml += `</tbody></table></div>`;
                                 } else if (hasExtracted) {
                                     valueHtml += `<div style="margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px;">`;
-                                    m.extractedTexts!.forEach(t => {
-                                        valueHtml += `<span style="display: inline-block; background: #e0e7ff; color: #3730a3; padding: 2px 6px; border-radius: 4px; font-size: 0.75em;">${t}</span>`;
+                                    m.extractedTexts!.forEach(text => {
+                                        valueHtml += `<span style="display: inline-block; background: #e0e7ff; color: #3730a3; padding: 2px 6px; border-radius: 4px; font-size: 0.75em;">${escapeHtml(text)}</span>`;
                                     });
                                     valueHtml += `</div>`;
                                 }
                             }
                         } else {
-                            valueHtml = `<code>${m.valueText || '-'}</code>`;
+                            valueHtml = `<code>${escapeHtml(m.valueText || '-')}</code>`;
                         }
 
                         html += `
                             <tr>
-                                <td><strong>${m.name}</strong></td>
+                                <td><strong>${escapeHtml(m.name)}</strong></td>
                                 <td class="${statusClass}"><strong>${statusLabel}</strong></td>
                                 <td>${valueHtml}</td>
-                                <td>${m.notes || '-'}</td>
+                                <td>${escapeHtml(m.notes || '-')}</td>
                             </tr>
                         `;
                     });
@@ -2745,8 +2760,8 @@ export const CheckupSubTab = ({ selectedDevice, isTestRunning, allowActionsDurin
                                 const itemStatusClass = d.status === 'match' ? 'success' : (d.status === 'extra' ? 'info' : 'error');
                                 textsHtml += `
                                     <tr>
-                                        <td style="padding: 4px 8px; border-bottom: 1px solid #f1f5f9; word-break: break-all; color: #555;">${exp}</td>
-                                        <td style="padding: 4px 8px; border-bottom: 1px solid #f1f5f9; word-break: break-all;" class="${itemStatusClass}">${fnd}</td>
+                                        <td style="padding: 4px 8px; border-bottom: 1px solid #f1f5f9; word-break: break-all; color: #555;">${escapeHtml(exp)}</td>
+                                        <td style="padding: 4px 8px; border-bottom: 1px solid #f1f5f9; word-break: break-all;" class="${itemStatusClass}">${escapeHtml(fnd)}</td>
                                     </tr>`;
                             });
                             textsHtml += `</tbody></table></div>`;
@@ -2762,7 +2777,7 @@ export const CheckupSubTab = ({ selectedDevice, isTestRunning, allowActionsDurin
                             (c.foundTexts || []).forEach(fnd => {
                                 textsHtml += `
                                     <tr>
-                                        <td style="padding: 4px 8px; border-bottom: 1px solid #f1f5f9; word-break: break-all;" class="info">${fnd}</td>
+                                        <td style="padding: 4px 8px; border-bottom: 1px solid #f1f5f9; word-break: break-all;" class="info">${escapeHtml(fnd)}</td>
                                     </tr>`;
                             });
                             textsHtml += `</tbody></table></div>`;
@@ -2772,8 +2787,8 @@ export const CheckupSubTab = ({ selectedDevice, isTestRunning, allowActionsDurin
 
                         html += `
                             <tr>
-                                <td><strong>${c.name}</strong></td>
-                                <td><code>${c.activity || '-'}</code></td>
+                                <td><strong>${escapeHtml(c.name)}</strong></td>
+                                <td><code>${escapeHtml(c.activity || '-')}</code></td>
                                 <td style="padding: 0.25rem;">${textsHtml}</td>
                                 <td class="${statusClass}">${statusText}</td>
                             </tr>
@@ -2811,10 +2826,10 @@ export const CheckupSubTab = ({ selectedDevice, isTestRunning, allowActionsDurin
                         const passed = interactiveTestResults[key];
                         const statusText = passed === true ? t('common.passed', 'Passed') : (passed === false ? t('common.failed', 'Failed') : t('common.waiting', 'Waiting'));
                         const statusClass = passed === true ? 'success' : (passed === false ? 'error' : 'info');
-                        const testName = t(`toolbox.checkup.test_${key}`, key.charAt(0).toUpperCase() + key.slice(1));
+                        const testName = t(`toolbox.checkup.test_${escapeHtml(key)}`, key.charAt(0).toUpperCase() + key.slice(1));
                         html += `
                             <tr>
-                                <td><strong>${testName}</strong></td>
+                                <td><strong>${escapeHtml(testName)}</strong></td>
                                 <td class="${statusClass}">${statusText}</td>
                             </tr>
                         `;
@@ -2847,8 +2862,8 @@ export const CheckupSubTab = ({ selectedDevice, isTestRunning, allowActionsDurin
                     extraProps.forEach(c => {
                         html += `
                             <tr>
-                                <td><code>${c.key}</code></td>
-                                <td><code class="warning">${c.found}</code></td>
+                                <td><code>${escapeHtml(c.key)}</code></td>
+                                <td><code class="warning">${escapeHtml(c.found)}</code></td>
                             </tr>
                         `;
                     });
