@@ -5,7 +5,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { feedback } from './feedback';
 import { logDataFootprint } from './metrics';
 import { db, auth as firebaseAuth } from './firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { getHistoryDocId, isHistoryUploadEnabled } from './testHistorySync';
 import { sendWebhookNotification, WebhookPayload } from './integrations/webhooks';
 
 export interface TestSession {
@@ -145,8 +146,9 @@ export function TestSessionProvider({ children }: { children: React.ReactNode })
 
                     // 2. Global History: Save a light summary to Firestore
                     const currentUser = firebaseAuth?.currentUser;
-                    if (currentUser && db) {
-                        const historyRef = collection(db, `users/${currentUser.uid}/history`);
+                    if (currentUser && db && isHistoryUploadEnabled()) {
+                        // A rerun is a new run with its own logs
+                        const runId = sessionToFinish.activeRunId || sessionToFinish.runId;
                         
                         // Attempt to extract metrics from streaming logs
                         const lastLogs = sessionToFinish.logs.slice(-50).join('\n');
@@ -168,8 +170,8 @@ export function TestSessionProvider({ children }: { children: React.ReactNode })
                         
                         const resolvedProfileName = sessionToFinish.profileName || 'Default';
 
-                        addDoc(historyRef, {
-                            runId: sessionToFinish.runId,
+                        setDoc(doc(db, `users/${currentUser.uid}/history/${getHistoryDocId({ runId })}`), {
+                            runId,
                             logsPath: resolvedProfileName,
                             testPath: sessionToFinish.testPath,
                             suiteName: extractedSuiteName,

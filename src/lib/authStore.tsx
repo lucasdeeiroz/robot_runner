@@ -59,7 +59,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .catch((err: any) => {
           console.error('[Auth] Redirect login failed:', err);
           if (err?.code === 'auth/unauthorized-domain') {
-            feedback.toast.raw.error(`Domain "${window.location.hostname}" is not authorized in Firebase Authentication.`);
+            feedback.toast.error('auth.unauthorized_domain');
           } else {
             feedback.toast.error('auth.login_error');
           }
@@ -108,15 +108,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           feedback.toast.success('auth.login_success');
         } catch (popupErr: any) {
           const code = popupErr?.code || '';
-          if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+          if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request' || code === 'auth/user-cancelled') {
             return;
           }
-          if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+          if (code === 'auth/popup-blocked') {
+            // A redirect would lose its result in browsers that block third-party storage
+            feedback.toast.error('auth.popup_blocked');
+            return;
+          }
+          if (code === 'auth/operation-not-supported-in-this-environment') {
             await signInWithRedirect(auth, provider);
             return;
           }
           if (code === 'auth/unauthorized-domain') {
-            feedback.toast.raw.error(`Domain "${window.location.hostname}" is not authorized in Firebase Authentication.`);
+            feedback.toast.error('auth.unauthorized_domain');
             return;
           }
           throw popupErr;

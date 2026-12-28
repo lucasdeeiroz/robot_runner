@@ -1,3 +1,4 @@
+import { onPreferencesApplied } from '@/lib/cloudSync/preferences';
 import { useState, useEffect, useRef } from "react";
 import { Terminal, Send, Trash2, Power, Wifi, Smartphone, Battery, Save, Star, X, Square, Globe, Activity, Clock, Package, PackageSearch, Cpu, LayoutTemplate, Maximize, Grid } from "lucide-react";
 import { invoke, listen, type UnlistenFn } from "@/lib/transport";
@@ -57,16 +58,20 @@ export function CommandsSubTab({ selectedDevice, isTestRunning = false, allowAct
         };
     }, []);
 
-    // Load saved commands
-    useEffect(() => {
-        const saved = localStorage.getItem("saved_commands");
-        if (saved) {
-            try {
-                setSavedCommands(JSON.parse(saved));
-            } catch (e) {
-                feedback.toast.error("commands.parse_error", e);
-            }
+    // Account sync or another tab may have changed the list, so it is never rebuilt from state
+    const readSavedCommands = (): SavedCommand[] => {
+        try {
+            return JSON.parse(localStorage.getItem("saved_commands") ?? "[]") as SavedCommand[];
+        } catch (e) {
+            feedback.toast.error("commands.parse_error", e);
+            return [];
         }
+    };
+
+    useEffect(() => {
+        const reload = () => setSavedCommands(readSavedCommands());
+        reload();
+        return onPreferencesApplied(reload);
     }, []);
 
     const openSaveModal = () => {
@@ -84,7 +89,7 @@ export function CommandsSubTab({ selectedDevice, isTestRunning = false, allowAct
             cmd: command
         };
 
-        const updated = [...savedCommands, newCmd];
+        const updated = [...readSavedCommands(), newCmd];
         setSavedCommands(updated);
         localStorage.setItem("saved_commands", JSON.stringify(updated));
 
@@ -95,7 +100,7 @@ export function CommandsSubTab({ selectedDevice, isTestRunning = false, allowAct
     const deleteSavedCommand = (id: string, e: React.MouseEvent) => {
         e.stopPropagation();
         if (!window.confirm(t('commands.actions.delete_confirm'))) return;
-        const updated = savedCommands.filter(c => c.id !== id);
+        const updated = readSavedCommands().filter(c => c.id !== id);
         setSavedCommands(updated);
         localStorage.setItem("saved_commands", JSON.stringify(updated));
     };

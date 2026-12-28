@@ -16,13 +16,32 @@ export interface RemotePreferences {
 /** The cloud copy changed since it was last read; the snapshot listener delivers the new one */
 export class StaleRevisionError extends Error {}
 
+/** The profile does not fit in a Firestore document */
+export class ProfileTooLargeError extends Error {
+    constructor(readonly profileName: string) {
+        super(`Profile "${profileName}" is too large to sync`);
+    }
+}
+
+// The limit is 1 MiB; the margin covers field names and metadata
+const MAX_PROFILE_BYTES = 1_000_000;
+
 const profilesPath = (uid: string) => `users/${uid}/profiles`;
 const preferencesPath = (uid: string) => `users/${uid}/sync/preferences`;
 
 function parseProfile(data: DocumentData): RemoteProfile {
     const rev = String(data.rev ?? '');
     if (data.deleted === true) return { rev, deleted: true, data: null };
-    const settings = { ...JSON.parse(data.settings) as Json, ...(data.logos as Json | undefined) };
+    let settings: Json;
+    try {
+        const parsed = JSON.parse(data.settings) as unknown;
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Not an object');
+        settings = { ...parsed as Json, ...(data.logos as Json | undefined) };
+    } catch (error) {
+        // One broken document must not stop the other profiles
+        console.error('[CloudSync] Unreadable profile:', error);
+        return { rev, deleted: false, data: null, invalid: true };
+    }
     return { rev, deleted: false, data: { name: String(data.name), settings }, logosUnknown: !data.logos };
 }
 
@@ -35,11 +54,7 @@ export function watchProfiles(
     // Metadata changes are included so a cached (offline) snapshot is followed by the server one
     return onSnapshot(collection(db, profilesPath(uid)), { includeMetadataChanges: true }, snapshot => {
         if (snapshot.metadata.fromCache) return;
-        try {
-            onData(Object.fromEntries(snapshot.docs.map(item => [item.id, parseProfile(item.data())])));
-        } catch (error) {
-            onError(error);
-        }
+        onData(Object.fromEntries(snapshot.docs.map(item => [item.id, parseProfile(item.data())])));
     }, onError);
 }
 
@@ -69,7 +84,10 @@ async function writeIfCurrent(db: Firestore, path: string, expectedRev: string |
     return rev;
 }
 
-export function saveProfile(db: Firestore, uid: string, id: string, expectedRev: string | null, profile: SyncProfile) {
+export async function saveProfile(db: Firestore, uid: string, id: string, expectedRev: string | null, profile: SyncProfile) {
+    if (new TextEncoder().encode(JSON.stringify(profile)).length > MAX_PROFILE_BYTES) {
+        throw new ProfileTooLargeError(profile.name);
+    }
     const settings = { ...profile.settings };
     const logos: Json = {};
     for (const key of LOGO_KEYS) {

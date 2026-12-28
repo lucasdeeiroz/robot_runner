@@ -1350,7 +1350,8 @@ export const en = {
                     error: "Could not sync. Your changes are saved on this device.",
                     account_changed: "This device has profiles from another account. Choose how to continue.",
                 },
-                local_only: "API keys, tokens and folder paths stay only on this device.",
+                local_only: "API keys, tokens and folder paths stay only on this device. Tool arguments and saved commands are synced: do not put passwords in them.",
+                oversized: 'The profile "{{name}}" is too large to sync. Use smaller logos or shorter lists; the other profiles keep syncing.',
                 retry: "Try again",
                 merge: "Add them to this account",
                 replace: "Use this account's data",
@@ -1358,6 +1359,7 @@ export const en = {
                 replace_description: "Local profiles, including API keys and folder paths, will be removed from this device and replaced with the data of the signed-in account. This cannot be undone.",
             },
             logo: {
+                too_large_to_sync: "This logo is larger than 220 KB, so it stays only on this device.",
                 read_error: "Failed to read logo file. Please try again.",
                 select_error: "Failed to select logo"
             },
@@ -1520,6 +1522,7 @@ export const en = {
             dir_label: "{{key}} Directory",
             not_set: "Not set",
             profiles: {
+                exported: "Profiles exported. API keys and tokens are not included.",
                 title: "Configuration Profiles",
                 create: "Create Profile",
                 rename: "Rename Profile",
@@ -2501,6 +2504,8 @@ export const en = {
             logout: "Sign Out",
             login_success: "Successfully signed in!",
             login_error: "Authentication failed. Please try again.",
+            popup_blocked: "The browser blocked the sign-in window. Allow pop-ups for this site and try again.",
+            unauthorized_domain: "This address is not authorized for sign-in. Contact the administrator.",
             logout_success: "Successfully signed out.",
             logout_error: "Failed to sign out.",
             skip_login: "Continue without login",

@@ -281,8 +281,22 @@ function AppContent() {
     );
   }
 
+  const toaster = (
+    <Toaster
+      richColors
+      position="bottom-right"
+      mobileOffset={{ bottom: 88 }}
+      theme={settings.theme === 'dark' ? 'dark' : 'light'}
+    />
+  );
+
   if (!user && !skippedLogin) {
-    return <LoginPage />;
+    return (
+      <>
+        <LoginPage />
+        {toaster}
+      </>
+    );
   }
 
   return (
@@ -381,12 +395,7 @@ function AppContent() {
           </Layout>
           {settings.usageMode && <BackgroundToolCheckIndicator status={systemCheckStatus} />}
           <WebMirrorModal />
-          <Toaster
-            richColors
-            position="bottom-right"
-            mobileOffset={{ bottom: 88 }}
-            theme={settings.theme === 'dark' ? 'dark' : 'light'}
-          />
+          {toaster}
         </SelectionProvider>
       </DeviceProvider>
     </TestSessionProvider>

@@ -1352,7 +1352,8 @@ export const pt = {
                     error: "Não foi possível sincronizar. Suas alterações estão salvas neste dispositivo.",
                     account_changed: "Este dispositivo tem perfis de outra conta. Escolha como continuar.",
                 },
-                local_only: "Chaves de API, tokens e caminhos de pastas ficam somente neste dispositivo.",
+                local_only: "Chaves de API, tokens e caminhos de pastas ficam somente neste dispositivo. Argumentos de ferramentas e comandos salvos são sincronizados: não coloque senhas neles.",
+                oversized: 'O perfil "{{name}}" é grande demais para sincronizar. Use logos menores ou listas mais curtas; os outros perfis continuam sincronizando.',
                 retry: "Tentar novamente",
                 merge: "Adicionar a esta conta",
                 replace: "Usar os dados desta conta",
@@ -1360,6 +1361,7 @@ export const pt = {
                 replace_description: "Os perfis locais, incluindo chaves de API e caminhos de pastas, serão removidos deste dispositivo e substituídos pelos dados da conta conectada. Esta ação não pode ser desfeita.",
             },
             logo: {
+                too_large_to_sync: "Este logo tem mais de 220 KB, por isso fica somente neste dispositivo.",
                 read_error: "Falha ao ler arquivo de logo. Tente novamente.",
                 select_error: "Falha ao selecionar logo"
             },
@@ -1522,6 +1524,7 @@ export const pt = {
             dir_label: "Diretório {{key}}",
             not_set: "Não definido",
             profiles: {
+                exported: "Perfis exportados. Chaves de API e tokens não foram incluídos.",
                 title: "Perfis de Configuração",
                 create: "Novo Perfil",
                 rename: "Renomear Perfil",
@@ -2503,7 +2506,8 @@ export const pt = {
             logout: "Sair",
             login_success: "Login realizado com sucesso!",
             login_error: "Falha na autenticação. Tente novamente.",
-            popup_blocked: "O popup de login foi bloqueado pelo sistema. Verifique as configurações.",
+            popup_blocked: "O navegador bloqueou a janela de login. Permita pop-ups para este site e tente novamente.",
+            unauthorized_domain: "Este endereço não está autorizado para login. Fale com o administrador.",
             logout_success: "Sessão encerrada com sucesso.",
             logout_error: "Falha ao encerrar sessão.",
             skip_login: "Continuar sem login",

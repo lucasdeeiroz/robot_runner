@@ -18,7 +18,7 @@ const STATUS_FALLBACK: Record<CloudSyncStatus, string> = {
 
 export function CloudSyncPanel() {
     const { t, i18n } = useTranslation();
-    const { status, enabled, lastSyncedAt, setEnabled, retry, resolveAccountChange } = useCloudSync();
+    const { status, enabled, lastSyncedAt, oversizedProfile, setEnabled, retry, resolveAccountChange } = useCloudSync();
     const [confirmReplace, setConfirmReplace] = useState(false);
 
     const needsAttention = status === 'error' || status === 'account_changed';
@@ -40,11 +40,13 @@ export function CloudSyncPanel() {
             <div className="min-w-0 flex-1 basis-48">
                 <p className="text-sm font-medium text-on-surface">{t('settings.cloud_sync.title', 'Account sync')}</p>
                 <p className="text-xs text-on-surface-variant" role="status">
-                    {t(`settings.cloud_sync.status.${status}`, STATUS_FALLBACK[status])}
+                    {status === 'error' && oversizedProfile
+                        ? t('settings.cloud_sync.oversized', 'The profile "{{name}}" is too large to sync. Use smaller logos or shorter lists; the other profiles keep syncing.', { name: oversizedProfile })
+                        : t(`settings.cloud_sync.status.${status}`, STATUS_FALLBACK[status])}
                     {status === 'synced' && lastSyncedAt && ` (${lastSyncedAt.toLocaleTimeString(i18n.language)})`}
                 </p>
                 <p className="mt-1 text-xs text-on-surface-variant/80">
-                    {t('settings.cloud_sync.local_only', 'API keys, tokens and folder paths stay only on this device.')}
+                    {t('settings.cloud_sync.local_only', 'API keys, tokens and folder paths stay only on this device. Tool arguments and saved commands are synced: do not put passwords in them.')}
                 </p>
             </div>
 
@@ -64,9 +66,11 @@ export function CloudSyncPanel() {
                 </div>
             )}
             {status !== 'signed_out' && (
-                <div aria-label={t('settings.cloud_sync.title', 'Account sync')} role="group">
-                    <Switch checked={enabled} onCheckedChange={setEnabled} />
-                </div>
+                <Switch
+                    checked={enabled}
+                    onCheckedChange={setEnabled}
+                    aria-label={t('settings.cloud_sync.title', 'Account sync')}
+                />
             )}
 
             <ConfirmationModal

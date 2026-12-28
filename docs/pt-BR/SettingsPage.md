@@ -4,7 +4,7 @@ O hub de configuração global do Robot Runner, gerenciando desde caminhos de bi
 
 ### Principais Funcionalidades
 
-- **Gerenciamento de Perfis:** Crie configurações isoladas (ex: 'Ambiente Local', 'Ambiente CI') e alterne instantaneamente. Importe/Exporte para compartilhar com a equipe.
+- **Gerenciamento de Perfis:** Crie configurações isoladas (ex: 'Ambiente Local', 'Ambiente CI') e alterne instantaneamente. Importe/Exporte para compartilhar com a equipe. A importação **adiciona** perfis e nunca substitui os existentes. Na Web, o arquivo exportado tem todos os perfis, sem chaves de API e tokens.
 - **Configurações de Caminhos:** Defina onde ficam seu `Automation Root`, `Binário do Appium`, e `Screenshots`.
 - **Integrações:** Configure conexões para ferramentas externas como Jira e Azure DevOps.
 - **Provedores de IA:** Insira chaves de API para Gemini, Claude ou OpenAI. Selecione modelos.
@@ -19,10 +19,11 @@ Entre com o Google para usar os mesmos perfis no **Desktop** e na **Web**.
 
 1. Entre com a mesma conta Google em cada dispositivo.
 2. Abra **Configurações > Perfis** e confira o cartão **Sincronização da conta**. As alterações são enviadas automaticamente após alguns segundos.
-3. Use a chave do cartão para desligar a sincronização somente naquele dispositivo.
+3. Use a chave do cartão para desligar a sincronização somente naquele dispositivo. O histórico de testes também deixa de ser enviado por ele.
 
 - **O que sincroniza:** perfis, suas configurações e logos (até cerca de 220 KB por imagem), comandos ADB salvos, configurações de exploração e filtros do Checkup. O perfil ativo é escolhido em cada dispositivo.
 - **O que fica no dispositivo:** chaves de API, tokens, URLs e cabeçalhos de webhooks, caminhos de pastas e zoom. Preencha esses campos uma vez por dispositivo.
 - **Não coloque senhas em argumentos de ferramentas ou comandos salvos**, pois esses campos são sincronizados.
+- **Comandos ADB salvos** de todos os dispositivos são reunidos em uma só lista.
 - **Primeira sincronização:** se um perfil já estava personalizado dos dois lados (além de idioma, aparência e modo de uso), a versão da conta é mantida e a local vira uma cópia terminada em **(local)**.
 - **Troca de conta:** a sincronização pausa até você escolher **Adicionar a esta conta** ou **Usar os dados desta conta**.
