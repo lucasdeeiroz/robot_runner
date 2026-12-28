@@ -67,33 +67,32 @@ private val LightColorScheme = lightColorScheme(
 fun RobotRunnerTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicPrimaryColor: Color? = null,
+    useDynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
-    val baseColorScheme = when {
-        dynamicPrimaryColor == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
+    val useSystemDynamic = dynamicPrimaryColor == null && useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+    val colorScheme = if (useSystemDynamic) {
+        if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else {
+        val baseColorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+        val seedColor = dynamicPrimaryColor ?: baseColorScheme.primary
+        val generatedPrimary = if (darkTheme) seedColor.withLightness(0.80f) else seedColor.withLightness(0.40f)
+        val generatedOnPrimary = if (darkTheme) seedColor.withLightness(0.20f) else Color.White
+        val generatedPrimaryContainer = if (darkTheme) seedColor.withLightness(0.30f) else seedColor.withLightness(0.90f)
+        val generatedOnPrimaryContainer = if (darkTheme) seedColor.withLightness(0.90f) else seedColor.withLightness(0.10f)
+
+        baseColorScheme.copy(
+            primary = generatedPrimary,
+            onPrimary = generatedOnPrimary,
+            primaryContainer = generatedPrimaryContainer,
+            onPrimaryContainer = generatedOnPrimaryContainer,
+            surface = baseColorScheme.surface.blend(generatedPrimary, 0.04f),
+            background = baseColorScheme.background.blend(generatedPrimary, 0.04f),
+            surfaceVariant = baseColorScheme.surfaceVariant.blend(generatedPrimary, 0.08f)
+        )
     }
-
-    val seedColor = dynamicPrimaryColor ?: baseColorScheme.primary
-    
-    val generatedPrimary = if (darkTheme) seedColor.withLightness(0.80f) else seedColor.withLightness(0.40f)
-    val generatedOnPrimary = if (darkTheme) seedColor.withLightness(0.20f) else Color.White
-    val generatedPrimaryContainer = if (darkTheme) seedColor.withLightness(0.30f) else seedColor.withLightness(0.90f)
-    val generatedOnPrimaryContainer = if (darkTheme) seedColor.withLightness(0.90f) else seedColor.withLightness(0.10f)
-
-    val colorScheme = baseColorScheme.copy(
-        primary = generatedPrimary,
-        onPrimary = generatedOnPrimary,
-        primaryContainer = generatedPrimaryContainer,
-        onPrimaryContainer = generatedOnPrimaryContainer,
-        surface = baseColorScheme.surface.blend(generatedPrimary, 0.04f),
-        background = baseColorScheme.background.blend(generatedPrimary, 0.04f),
-        surfaceVariant = baseColorScheme.surfaceVariant.blend(generatedPrimary, 0.08f)
-    )
 
     val view = LocalView.current
     if (!view.isInEditMode) {

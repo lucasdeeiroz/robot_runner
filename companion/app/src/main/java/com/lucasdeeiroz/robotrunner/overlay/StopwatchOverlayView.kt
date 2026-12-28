@@ -150,7 +150,7 @@ fun StopwatchOverlayView(
                     }
                     
                     if (isRedrawRecording && isLogcatRecording) {
-                        Divider(modifier = Modifier.padding(vertical = 12.dp))
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
                     }
                     
                     if (isLogcatRecording) {

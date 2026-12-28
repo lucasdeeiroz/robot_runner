@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lucasdeeiroz.robotrunner.hardware.HardwareSpecsProvider
+import com.lucasdeeiroz.robotrunner.settings.CompanionSettingsStore
 import com.lucasdeeiroz.robotrunner.ui.CompanionMainViewModel
 import java.io.File
 import java.net.NetworkInterface
@@ -32,6 +33,7 @@ class MainActivity : ComponentActivity() {
     private var isBound by mutableStateOf(false)
     private var isServerRunning by mutableStateOf(false)
     private var activeClients by mutableStateOf(0)
+    private var pendingShortcutAction by mutableStateOf<String?>(null)
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
@@ -64,6 +66,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        CompanionSettingsStore.init(this)
 
         // Log uncaught exceptions
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
@@ -79,6 +82,7 @@ class MainActivity : ComponentActivity() {
         }
 
         handleStartServerIntent(intent)
+        handleShortcutIntent(intent)
 
         setContent {
             val mainViewModel: CompanionMainViewModel = viewModel()
@@ -108,7 +112,8 @@ class MainActivity : ComponentActivity() {
                             Log.e("MainActivity", "Error stopping service", e)
                         }
                     } else {
-                        startServerInternal(CompanionServerService.DEFAULT_MANUAL_TIMEOUT_SECONDS)
+                        val manualTimeout = CompanionSettingsStore.settings.value.manualServerTimeoutSeconds
+                        startServerInternal(manualTimeout)
                     }
                     updateState()
                 },
@@ -119,7 +124,9 @@ class MainActivity : ComponentActivity() {
                     } catch (e: Exception) {
                         Toast.makeText(this, "Failed to launch display test", Toast.LENGTH_SHORT).show()
                     }
-                }
+                },
+                shortcutAction = pendingShortcutAction,
+                onShortcutConsumed = { pendingShortcutAction = null }
             )
         }
     }
@@ -128,6 +135,14 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleStartServerIntent(intent)
+        handleShortcutIntent(intent)
+    }
+
+    private fun handleShortcutIntent(intent: Intent?) {
+        val action = intent?.getStringExtra("shortcut_action")
+        if (!action.isNullOrBlank()) {
+            pendingShortcutAction = action
+        }
     }
 
     private fun handleStartServerIntent(intent: Intent?) {

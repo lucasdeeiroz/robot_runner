@@ -23,10 +23,12 @@
     <string name="btn_share_pdf">Compartilhar Relatório</string>
     <string name="msg_checkup_completed">Checkup Offline Concluído</string>
     <string name="msg_pdf_exported">Relatório PDF salvo na pasta Downloads</string>
-    <string name="shortcut_hw_short">HW Checkup</string>
+    <string name="shortcut_hw_short">Checkup HW</string>
     <string name="shortcut_hw_long">Iniciar Checkup de Hardware</string>
-    <string name="shortcut_p2p_short">P2P Bridge</string>
-    <string name="shortcut_p2p_long">Verificar Conectividade P2P</string>
+    <string name="shortcut_inspector_short">Inspetor</string>
+    <string name="shortcut_inspector_long">Abrir Inspetor de UI</string>
+    <string name="shortcut_connect_short">Conectar</string>
+    <string name="shortcut_connect_long">Servidor e ADB Sem Fio</string>
 
     <!-- Phase 1 Strings (PT-BR) -->
     <string name="tab_dashboard">Painel</string>
@@ -295,9 +297,7 @@
     <string name="desc_sync_center">Sincronize artefatos de teste, Arquivos Golden e configurações de projetos com o Robot Runner Desktop via REST / Wi-Fi.</string>
     <string name="btn_refresh_vault">Atualizar Índice do Cofre</string>
     <string name="btn_export_all_desktop">Exportar Tudo para o Desktop</string>
-    <string name="header_fleet_radar">Radar P2P da Frota de Dispositivos</string>
-    <string name="desc_fleet_radar">Descubra dispositivos Robot Runner Companion e servidores Desktop ativos na sub-rede Wi-Fi local.</string>
-    <string name="btn_scan_fleet">Escanear Sub-rede da Frota</string>
+
     <string name="header_artifact_vault">Cofre Local de Artefatos</string>
     <string name="tab_sync_center">Central Sync</string>
     <!-- Play Store Style Bottom Navigation Strings PT-BR -->
@@ -305,7 +305,7 @@
     <string name="nav_performance">Perf &amp; Logs</string>
     <string name="nav_automation">Automação</string>
     <string name="nav_tools">Ferramentas</string>
-    <string name="nav_sync">Sync &amp; Frota</string>
+
 
     <!-- Dashboard Sync Strings PT-BR -->
     <string name="header_connected_hosts">Hosts Conectados</string>
@@ -330,12 +330,10 @@
     <string name="menu_settings">Configurações</string>
     <string name="menu_about">Sobre</string>
 
-    <string name="msg_coming_soon">%1$s em breve</string>
-    <string name="msg_feature_unavailable">Esta funcionalidade ainda não está disponível no Companion.</string>
+
     <string name="desc_logo">Logo</string>
     <string name="desc_user_avatar">Usuário</string>
-    <string name="msg_settings_soon">Configurações em breve</string>
-    <string name="msg_about_soon">Sobre em breve</string>
+
     <string name="tab_scenarios_ai">Cenários (IA)</string>
     <string name="desc_hardware_diagnostic">Checklist de diagnóstico abrangente para bateria, memória, NFC e impressoras térmicas POS.</string>
     <string name="msg_pos_printer_unavailable">Impressora térmica POS indispon­ível ou sem papel</string>
@@ -576,4 +574,58 @@
     <string name="btn_export_docx">Word</string>
     <string name="msg_camera_perm_toast">Permissão de câmera necessária.</string>
     <string name="msg_barcode_found">QR/Código lido: %1$s</string>
+
+    <!-- Configurações e Sobre -->
+    <string name="btn_back">Voltar</string>
+    <string name="settings_section_appearance">Aparência</string>
+    <string name="settings_theme_mode">Modo de Tema</string>
+    <string name="settings_theme_system">Sistema</string>
+    <string name="settings_theme_light">Claro</string>
+    <string name="settings_theme_dark">Escuro</string>
+    <string name="settings_dynamic_color">Cor Dinâmica Material You</string>
+    <string name="settings_dynamic_color_desc">Adapta as cores do app à paleta do papel de parede do dispositivo</string>
+    <string name="settings_sync_desktop_theme">Sincronizar Tema com Desktop</string>
+    <string name="settings_sync_desktop_theme_desc">Permite que o Robot Runner Desktop aplique seu tema enquanto conectado</string>
+    <string name="settings_section_language">Idioma</string>
+    <string name="settings_language_desc">Escolha um idioma próprio para o Companion ou siga o idioma do sistema</string>
+    <string name="settings_section_server">Servidor REST</string>
+    <string name="settings_manual_timeout">Desligamento Automático (Manual)</string>
+    <string name="settings_manual_timeout_desc">Para o servidor iniciado manualmente após período de inatividade</string>
+    <string name="settings_section_permissions">Central de Permissões</string>
+    <string name="settings_perm_accessibility">Serviço de Acessibilidade</string>
+    <string name="settings_perm_accessibility_desc">Necessário para Inspetor sub-10ms, execução BDD e Cronômetro de Redraw</string>
+    <string name="settings_perm_overlay">Sobrepor a Outros Apps</string>
+    <string name="settings_perm_overlay_desc">Necessário para HUDs flutuantes de Inspetor, Logcat, Performance e Cronômetro</string>
+    <string name="settings_perm_notifications">Notificações</string>
+    <string name="settings_perm_notifications_desc">Exibe o status do servidor em segundo plano e progresso Live Update</string>
+    <string name="settings_perm_camera">Câmera</string>
+    <string name="settings_perm_camera_desc">Usada no Checkup de Hardware e no Cronômetro de Scanner MLKit</string>
+    <string name="settings_perm_usage">Acesso ao Uso</string>
+    <string name="settings_perm_usage_desc">Habilita telemetria detalhada de pacotes e processos em foco</string>
+    <string name="settings_perm_granted">Ativo</string>
+    <string name="settings_perm_grant">Ativar</string>
+    <string name="settings_section_storage">Armazenamento e Cache</string>
+    <string name="settings_cache_title">Cache Temporário</string>
+    <string name="settings_cache_size">Em uso: %1$s</string>
+    <string name="settings_clear_cache">Limpar Cache</string>
+    <string name="settings_cache_cleared">Cache limpo</string>
+
+    <string name="about_tagline">Companion Android de QA Independente e Agente de Alta Velocidade do Robot Runner</string>
+    <string name="about_section_updates">Atualizações</string>
+    <string name="about_update_idle">Verifique no GitHub Releases se há uma nova versão do Companion APK</string>
+    <string name="about_update_checking">Verificando última versão...</string>
+    <string name="about_update_up_to_date">Você está usando a versão mais recente</string>
+    <string name="about_update_available">Nova versão disponível: %1$s</string>
+    <string name="about_update_error">Erro ao verificar atualização: %1$s</string>
+    <string name="about_btn_check_updates">Verificar Atualizações</string>
+    <string name="about_btn_download_apk">Baixar companion.apk</string>
+    <string name="about_section_runtime">Informações do Ambiente</string>
+    <string name="about_label_device">Dispositivo</string>
+    <string name="about_label_rest_server">Servidor REST</string>
+    <string name="about_server_idle">Inativo (sob demanda)</string>
+    <string name="about_status_inactive">Inativo</string>
+    <string name="about_link_github">Repositório no GitHub</string>
+    <string name="about_link_web">Robot Runner Edição Web</string>
+    <string name="about_link_releases">Releases e Licença</string>
+    <string name="about_license_mit">Licença MIT · Código Aberto</string>
 </resources>
