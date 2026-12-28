@@ -1,4 +1,5 @@
-import { Scale, GitBranch, Bot, RefreshCcw, Cpu, Users, Info, User } from "lucide-react";
+import { Scale, GitBranch, Bot, RefreshCcw, Cpu, Users, Info, User, Globe, ExternalLink } from "lucide-react";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { PageHeader } from "@/components/organisms/PageHeader";
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
@@ -10,6 +11,7 @@ import { Section } from "@/components/organisms/Section";
 import { InfoCard } from "@/components/molecules/InfoCard";
 import { ExpressiveLoading } from "@/components/atoms/ExpressiveLoading";
 import { UpdateModal } from "@/components/organisms/UpdateModal";
+import { ROBOT_RUNNER_WEB_URL } from "@/components/organisms/LocalBridgeModal";
 import { isTauriRuntime } from "@/lib/transport";
 import ReactMarkdown from 'react-markdown';
 
@@ -147,6 +149,33 @@ export function AboutPage({ onNavigate: _onNavigate }: AboutPageProps) {
                                 </span>
                             )}
                         </div>
+
+                        {isDesktop && (
+                            <div className="mt-5 w-full max-w-xl bg-surface-variant/20 border border-outline-variant/30 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-left">
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                                        <Globe size={20} />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <div className="text-sm font-semibold text-on-surface">
+                                            {t('about.web_edition_title', 'Robot Runner Web')}
+                                        </div>
+                                        <p className="text-xs text-on-surface-variant/80 leading-relaxed">
+                                            {t('about.web_edition_desc', 'Run directly in Chrome/Edge with WebUSB ADB or pair with this Desktop via Local Bridge for full parity.')}
+                                        </p>
+                                    </div>
+                                </div>
+                                <Button
+                                    variant="primary"
+                                    size="sm"
+                                    onClick={() => void openUrl(ROBOT_RUNNER_WEB_URL)}
+                                    rightIcon={<ExternalLink size={14} />}
+                                    className="rounded-xl px-4 shrink-0 w-full sm:w-auto justify-center"
+                                >
+                                    {t('about.open_web_edition', 'Open Web')}
+                                </Button>
+                            </div>
+                        )}
                     </div>
 
                     {/* Content Grid */}
@@ -206,9 +235,12 @@ export function AboutPage({ onNavigate: _onNavigate }: AboutPageProps) {
                                 </p>
                             </div>
 
-                            <div className="flex justify-center pt-6 text-on-surface-variant/80 text-sm gap-6 mt-auto">
+                            <div className="flex flex-wrap justify-center pt-6 text-on-surface-variant/80 text-sm gap-6 mt-auto">
                                 <a href="https://github.com/lucasdeeiroz/robot_runner" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors flex items-center gap-2">
                                     <GitBranch size={16} /> {t('about.github_repo')}
+                                </a>
+                                <a href={ROBOT_RUNNER_WEB_URL} target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors flex items-center gap-2">
+                                    <Globe size={16} /> {t('about.web_edition_title', 'Robot Runner Web')}
                                 </a>
                             </div>
                         </Section>

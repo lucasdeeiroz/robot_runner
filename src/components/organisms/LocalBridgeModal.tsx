@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { Link2, Unplug, Copy, Check, Server, Terminal } from "lucide-react";
+import { Link2, Unplug, Copy, Check, Server, Terminal, Globe, ExternalLink } from "lucide-react";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { Modal } from "@/components/organisms/Modal";
 import { Button } from "@/components/atoms/Button";
 import { Input } from "@/components/atoms/Input";
@@ -11,6 +12,8 @@ import {
     localBridge,
 } from "@/lib/transport";
 import { feedback } from "@/lib/feedback";
+
+export const ROBOT_RUNNER_WEB_URL = "https://lucasdeeiroz.github.io/robot_runner/";
 
 export interface DesktopBridgeStatus {
     running: boolean;
@@ -38,7 +41,7 @@ export function LocalBridgeModal({ isOpen, onClose, onConnectionChanged }: Local
     // Desktop mode state
     const [desktopStatus, setDesktopStatus] = useState<DesktopBridgeStatus | null>(null);
     const [desktopBusy, setDesktopBusy] = useState(false);
-    const [copiedField, setCopiedField] = useState<"url" | "token" | null>(null);
+    const [copiedField, setCopiedField] = useState<"url" | "token" | "web" | null>(null);
 
     useEffect(() => {
         if (!isOpen) return;
@@ -100,13 +103,25 @@ export function LocalBridgeModal({ isOpen, onClose, onConnectionChanged }: Local
         }
     };
 
-    const copyText = async (value: string, field: "url" | "token") => {
+    const copyText = async (value: string, field: "url" | "token" | "web") => {
         try {
             await navigator.clipboard.writeText(value);
             setCopiedField(field);
             setTimeout(() => setCopiedField(null), 1500);
         } catch {
             // ignore clipboard errors
+        }
+    };
+
+    const handleOpenWebEdition = async () => {
+        try {
+            if (isDesktop) {
+                await openUrl(ROBOT_RUNNER_WEB_URL);
+            } else {
+                window.open(ROBOT_RUNNER_WEB_URL, "_blank", "noopener,noreferrer");
+            }
+        } catch (err) {
+            feedback.toast.raw.error(err instanceof Error ? err.message : String(err));
         }
     };
 
@@ -202,6 +217,42 @@ export function LocalBridgeModal({ isOpen, onClose, onConnectionChanged }: Local
                             </code>
                         </div>
                     )}
+
+                    <div className="bg-primary/5 border border-primary/20 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            <div className="w-8 h-8 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                                <Globe size={16} />
+                            </div>
+                            <div className="min-w-0">
+                                <div className="text-xs font-semibold text-on-surface">
+                                    {t("home.bridge.web_edition_title", "Robot Runner Web")}
+                                </div>
+                                <div className="text-[11px] font-mono text-on-surface-variant/75 truncate">
+                                    {ROBOT_RUNNER_WEB_URL}
+                                </div>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => void copyText(ROBOT_RUNNER_WEB_URL, "web")}
+                                leftIcon={copiedField === "web" ? <Check size={13} /> : <Copy size={13} />}
+                                className="h-8 px-2.5 text-xs rounded-xl"
+                            >
+                                {copiedField === "web" ? t("common.copied", "Copied") : t("common.copy", "Copy")}
+                            </Button>
+                            <Button
+                                variant="primary"
+                                size="sm"
+                                onClick={() => void handleOpenWebEdition()}
+                                rightIcon={<ExternalLink size={13} />}
+                                className="h-8 px-3 text-xs rounded-xl"
+                            >
+                                {t("home.bridge.open_web", "Open Web")}
+                            </Button>
+                        </div>
+                    </div>
 
                     <div className="flex items-center gap-2 text-[11px] text-on-surface-variant/70 bg-surface-variant/10 rounded-xl p-3">
                         <Terminal size={14} className="shrink-0 text-primary/70" />

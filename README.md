@@ -1,13 +1,26 @@
 # 🤖 Robot Runner
 
-**The Professional Command Center for Android Automation.**
+**The Professional Command Center for Android Automation — available on Desktop, Web, and Android Companion.**
 
-Robot Runner is a high-performance desktop ecosystem engineered to bridge the gap between manual exploration and professional automation. Built for **Quality Analysts**, **SDETs**, and **System Architects**, it streamlines the entire testing lifecycle—from initial device connection to AI-powered artifact generation—using a unified, resource-efficient interface.
+> 🌐 **Try it instantly in your browser (zero install):** **[Open Robot Runner Web](https://lucasdeeiroz.github.io/robot_runner/)**  
+> 💻 **Full native experience:** **[Download Desktop & Companion APK](https://github.com/lucasdeeiroz/robot_runner/releases/latest)**
+
+Robot Runner is a high-performance cross-platform QA ecosystem engineered to bridge the gap between manual exploration and professional automation. Built for **Quality Analysts**, **SDETs**, and **System Architects**, it streamlines the entire testing lifecycle—from initial device connection to AI-powered artifact generation—using a unified, resource-efficient interface.
 
 ---
 Read this README in other languages:
 - [Português](README.pt-BR.md)
 - [Español](README.es.md)
+---
+
+## 🌐 Robot Runner Web (Zero-Install + Local Bridge)
+
+Access Robot Runner straight from your browser at **[https://lucasdeeiroz.github.io/robot_runner/](https://lucasdeeiroz.github.io/robot_runner/)**—no local installation required—with a 3-tier hybrid transport layer:
+
+*   **Direct WebUSB ADB (Zero Install)**: Connect physical Android devices directly from Chrome, Edge, or Brave over HTTPS. Includes direct Companion HTTP tunneling over WebUSB, UI Inspector, Logcat, Dmesg, Performance, Checkup, Stopwatch, Shell, APK install/pull, screen recording, and an embedded **Web Screen Mirror**.
+*   **Mobile-Responsive UI & Cloud Profiles**: Adapted for both desktop and mobile viewports with Firebase Google Sign-In for cloud profile sync.
+*   **Opt-In Local Bridge (`Web Bridge`)**: Pair Robot Runner Web with a local Robot Runner Desktop instance (`127.0.0.1:17890`, 256-bit Bearer token) via the **Web Bridge** button or `--bridge` flag for full parity—unlocking Android emulators, Wireless ADB, native `scrcpy`, Robot/Appium/Maestro/Cypress/Selenium execution, Git, and local project browsing without stopping ADB.
+
 ---
 
 ## 🌟 The QA Advantage: Why Robot Runner?
