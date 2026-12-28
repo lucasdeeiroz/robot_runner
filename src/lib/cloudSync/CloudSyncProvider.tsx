@@ -215,6 +215,7 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
                     continue;
                 }
                 if (expectedRev !== null) replacedProfiles.set(expectedRev, cloud[operation.id]);
+                else if (remoteProfiles) remoteProfiles[operation.id] = cloud[operation.id];
                 if (active) persistMetadata();
             }
 
@@ -253,8 +254,16 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
                     setLastSyncedAt(new Date());
                 }
             } catch (error) {
-                // Another device wrote first: its snapshot is on the way and triggers a new merge
-                if (!(error instanceof StaleRevisionError)) fail(error);
+                // Another device wrote first: its snapshot is on the way and triggers a new merge.
+                // Schedule a fallback sync in case the snapshot already passed or does not re-fire.
+                if (error instanceof StaleRevisionError) {
+                    if (active && !disconnected && !rerun) {
+                        clearTimeout(staleRetryTimer);
+                        staleRetryTimer = setTimeout(() => void sync(), 5000);
+                    }
+                } else {
+                    fail(error);
+                }
             } finally {
                 running = false;
                 if (rerun) void sync();
@@ -262,6 +271,7 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
         };
 
         let pushTimer: ReturnType<typeof setTimeout> | undefined;
+        let staleRetryTimer: ReturnType<typeof setTimeout> | undefined;
         requestSyncRef.current = () => {
             clearTimeout(pushTimer);
             pushTimer = setTimeout(() => void sync(), PUSH_DELAY_MS);
@@ -281,14 +291,27 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
             if (!isSame(readPreferences(), metadata.preferences?.values ?? {})) void sync();
         }, PREFERENCES_POLL_MS);
         const handleOnline = () => void sync();
+        const handleStorage = (event: StorageEvent) => {
+            if (event.key !== metadataKey(storeId) || !event.newValue) return;
+            const reloaded = loadMetadata(storeId);
+            if (!reloaded) return;
+            if (reloaded.uid !== uid) {
+                setSession(current => current + 1);
+                return;
+            }
+            metadata = reloaded;
+        };
         window.addEventListener('online', handleOnline);
+        window.addEventListener('storage', handleStorage);
 
         return () => {
             active = false;
             clearTimeout(pushTimer);
+            clearTimeout(staleRetryTimer);
             clearTimeout(reconnectTimer);
             clearInterval(preferencesTimer);
             window.removeEventListener('online', handleOnline);
+            window.removeEventListener('storage', handleStorage);
             requestSyncRef.current = () => undefined;
             stopProfiles();
             stopPreferences();

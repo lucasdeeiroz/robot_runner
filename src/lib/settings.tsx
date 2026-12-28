@@ -717,7 +717,13 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
                     }
 
                     setStoreData(migrated);
-                    if (!saved.storeId) saveStore(migrated);
+                    latestDataRef.current = migrated;
+                    if (saved.storeId) {
+                        savedDataRef.current = migrated;
+                    } else {
+                        savedDataRef.current = null;
+                        saveStore(migrated);
+                    }
                 } else {
                     // It's the old flat format. Migrate to Default Profile.
                     console.info("Migrating legacy settings to Default Profile...");

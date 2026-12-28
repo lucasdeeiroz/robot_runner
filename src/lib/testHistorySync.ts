@@ -19,11 +19,16 @@ export function getHistoryDocId(run: { runId?: string | null; suiteName?: string
 /** Picks the local logs that are certainly missing from the cloud */
 export function selectLogsToUpload(unmatched: TestLog[], cloudPage: TestLog[], since: string | null): TestLog[] {
     // Only the newest page was read: anything older than it may already be there
-    const pageStart = cloudPage.length >= HISTORY_PAGE_SIZE
-        ? Math.min(...cloudPage.map(log => new Date(log.timestamp).getTime()))
+    const cloudTimes = cloudPage.map(log => new Date(log.timestamp).getTime()).filter(Number.isFinite);
+    const pageStart = cloudPage.length >= HISTORY_PAGE_SIZE && cloudTimes.length > 0
+        ? Math.min(...cloudTimes)
         : 0;
-    const start = Math.max(pageStart, since ? new Date(since).getTime() : 0);
-    return unmatched.filter(log => new Date(log.timestamp).getTime() >= start);
+    const sinceTime = since ? new Date(since).getTime() : 0;
+    const start = Math.max(pageStart, Number.isFinite(sinceTime) ? sinceTime : 0);
+    return unmatched.filter(log => {
+        const ts = new Date(log.timestamp).getTime();
+        return Number.isFinite(ts) && ts >= start;
+    });
 }
 
 /**
