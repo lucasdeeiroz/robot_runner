@@ -1340,6 +1340,23 @@ export const en = {
             rerun_error: "Rerun failed"
         },
         settings: {
+            cloud_sync: {
+                title: "Account sync",
+                status: {
+                    signed_out: "Sign in with Google to sync profiles and settings between Desktop and Web.",
+                    disabled: "Sync is off on this device.",
+                    syncing: "Syncing...",
+                    synced: "Profiles and settings are up to date.",
+                    error: "Could not sync. Your changes are saved on this device.",
+                    account_changed: "This device has profiles from another account. Choose how to continue.",
+                },
+                local_only: "API keys, tokens and folder paths stay only on this device.",
+                retry: "Try again",
+                merge: "Add them to this account",
+                replace: "Use this account's data",
+                replace_title: "Replace the data on this device?",
+                replace_description: "Local profiles, including API keys and folder paths, will be removed from this device and replaced with the data of the signed-in account. This cannot be undone.",
+            },
             logo: {
                 read_error: "Failed to read logo file. Please try again.",
                 select_error: "Failed to select logo"

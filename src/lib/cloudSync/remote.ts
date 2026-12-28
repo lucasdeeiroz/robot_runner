@@ -1,0 +1,82 @@
+import {
+    collection, doc, onSnapshot, runTransaction, serverTimestamp,
+    type DocumentData, type Firestore, type Unsubscribe,
+} from 'firebase/firestore';
+import { type Json, type RemoteProfile, type SyncProfile } from './merge';
+
+// Settings are stored as a JSON string: it keeps arbitrary keys valid and drops `undefined` values,
+// which Firestore maps reject.
+
+export interface RemotePreferences {
+    rev: string;
+    values: Json;
+}
+
+/** The cloud copy changed since it was last read; the snapshot listener delivers the new one */
+export class StaleRevisionError extends Error {}
+
+const profilesPath = (uid: string) => `users/${uid}/profiles`;
+const preferencesPath = (uid: string) => `users/${uid}/sync/preferences`;
+
+function parseProfile(data: DocumentData): RemoteProfile {
+    const rev = String(data.rev ?? '');
+    if (data.deleted === true) return { rev, deleted: true, data: null };
+    return { rev, deleted: false, data: { name: String(data.name), settings: JSON.parse(data.settings) as Json } };
+}
+
+export function watchProfiles(
+    db: Firestore,
+    uid: string,
+    onData: (profiles: Record<string, RemoteProfile>) => void,
+    onError: (error: unknown) => void,
+): Unsubscribe {
+    // Metadata changes are included so a cached (offline) snapshot is followed by the server one
+    return onSnapshot(collection(db, profilesPath(uid)), { includeMetadataChanges: true }, snapshot => {
+        if (snapshot.metadata.fromCache) return;
+        try {
+            onData(Object.fromEntries(snapshot.docs.map(item => [item.id, parseProfile(item.data())])));
+        } catch (error) {
+            onError(error);
+        }
+    }, onError);
+}
+
+export function watchPreferences(
+    db: Firestore,
+    uid: string,
+    onData: (preferences: RemotePreferences | null) => void,
+    onError: (error: unknown) => void,
+): Unsubscribe {
+    return onSnapshot(doc(db, preferencesPath(uid)), { includeMetadataChanges: true }, snapshot => {
+        if (snapshot.metadata.fromCache) return;
+        const data = snapshot.data();
+        onData(data ? { rev: String(data.rev ?? ''), values: (data.values ?? {}) as Json } : null);
+    }, onError);
+}
+
+/** Writes only if the cloud copy is still the one this device last saw. Returns the new revision. */
+async function writeIfCurrent(db: Firestore, path: string, expectedRev: string | null, data: DocumentData): Promise<string> {
+    const rev = crypto.randomUUID();
+    const reference = doc(db, path);
+    await runTransaction(db, async transaction => {
+        const current = await transaction.get(reference);
+        const currentRev = current.exists() ? String(current.data().rev ?? '') : null;
+        if (currentRev !== expectedRev) throw new StaleRevisionError();
+        transaction.set(reference, { ...data, rev, updatedAt: serverTimestamp() });
+    });
+    return rev;
+}
+
+export const saveProfile = (db: Firestore, uid: string, id: string, expectedRev: string | null, profile: SyncProfile) =>
+    writeIfCurrent(db, `${profilesPath(uid)}/${id}`, expectedRev, {
+        name: profile.name,
+        settings: JSON.stringify(profile.settings),
+        deleted: false,
+    });
+
+/** Leaves a tombstone so other devices can tell a deletion from a profile not uploaded yet */
+export const deleteProfile = (db: Firestore, uid: string, id: string, expectedRev: string | null) =>
+    writeIfCurrent(db, `${profilesPath(uid)}/${id}`, expectedRev, { deleted: true });
+
+export const savePreferences = (db: Firestore, uid: string, expectedRev: string | null, values: Json) =>
+    writeIfCurrent(db, preferencesPath(uid), expectedRev, { values });
