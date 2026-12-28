@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef, useMemo, useDeferredValue } from "react";
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
-import { open } from "@tauri-apps/plugin-dialog";
+import { open } from "@/lib/platform/dialog";
 import { Play, Square, Eraser, AlignLeft, Package as PackageIcon, FolderSearch, Settings, Search, Columns2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { invoke, listen, type UnlistenFn } from "@/lib/transport";
+import { invoke, isTauriRuntime, listen, type UnlistenFn } from "@/lib/transport";
 import { documentDir } from "@tauri-apps/api/path";
 
 import { useSettings } from "@/lib/settings";
@@ -211,7 +211,7 @@ export function LogcatSubTab({ selectedDevice, isTestRunning = false, allowActio
     const startLogcat = async () => {
         let activeLogcatPath = settings.paths.logcat || settings.paths.logs;
 
-        if (!activeLogcatPath) {
+        if (!activeLogcatPath && isTauriRuntime()) {
             try {
                 const docsPath = await documentDir();
                 if (docsPath) {
@@ -222,7 +222,7 @@ export function LogcatSubTab({ selectedDevice, isTestRunning = false, allowActio
             }
         }
 
-        if (!activeLogcatPath) {
+        if (!activeLogcatPath && isTauriRuntime()) {
             // Prompt for path if not configured and documentDir fallback failed
             const selected = await open({
                 directory: true,

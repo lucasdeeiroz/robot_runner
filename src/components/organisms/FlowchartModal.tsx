@@ -5,7 +5,7 @@ import { ScreenMap } from '@/lib/types';
 import { useTranslation } from 'react-i18next';
 import { exportMapperData, importMapperData } from '@/lib/dashboard/mapperPersistence';
 import { feedback } from '@/lib/feedback';
-import { save, open } from '@tauri-apps/plugin-dialog';
+import { save, open } from '@/lib/platform/dialog';
 import { invoke, isTauriRuntime } from '@/lib/transport';
 // import { toPng } from 'html-to-image'; // Removed in favor of dynamic toBlob
 import { useSettings } from '@/lib/settings';
@@ -116,7 +116,7 @@ export function FlowchartModal({ isOpen, onClose, maps = [], onEditScreen, onRef
             } else {
                 const selected = await open({ filters: [{ name: 'JSON', extensions: ['json'] }] });
                 if (!selected) return;
-                const { readTextFile } = await import('@tauri-apps/plugin-fs');
+                const { readTextFile } = await import('@/lib/platform/fs');
                 content = await readTextFile(selected as string);
             }
             await importMapperData(activeProfileId, content, settings.paths?.mappings);

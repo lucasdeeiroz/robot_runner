@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { invoke, isTauriRuntime } from '@/lib/transport';
 import { version } from '@tauri-apps/plugin-os';
-import { readFile } from '@tauri-apps/plugin-fs';
+import { readFile } from '@/lib/platform/fs';
 import packageJson from '../../package.json';
 import { useSettings } from '../lib/settings';
 import { useAuth } from '../lib/authStore';

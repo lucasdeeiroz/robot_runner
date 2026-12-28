@@ -1,10 +1,11 @@
 import { useEffect, useState, useMemo, useRef } from "react";
-import { invoke, isTauriRuntime, webUsbAdb } from "@/lib/transport";
+import { invoke, isTauriRuntime } from "@/lib/transport";
 import { useTranslation } from "react-i18next";
 import { Search, Smartphone, Package, Trash2, Snowflake, PlayCircle, Eraser, Upload, ArrowDownAZ, RefreshCw, Rocket, Download, OctagonX } from "lucide-react";
 import clsx from "clsx";
 import { useTestSessions } from "@/lib/testSessionStore";
-import { open, save } from '@tauri-apps/plugin-dialog';
+import { open, save } from '@/lib/platform/dialog';
+import { toWebDownloadPath } from '@/lib/platform/webFiles';
 import { Virtuoso } from "react-virtuoso";
 
 import { ConfirmationModal } from "@/components/organisms/ConfirmationModal";
@@ -212,29 +213,7 @@ export function AppsSubTab({ isTestRunning = false, allowActionsDuringTest = fal
     const handleInstall = async () => {
         let toastId: string | number | null = null;
         try {
-            if (!isTauriRuntime()) {
-                if (!activeDevice) return;
-                const file = await new Promise<File | null>((resolve) => {
-                    const input = document.createElement('input');
-                    input.type = 'file';
-                    input.accept = '.apk,application/vnd.android.package-archive';
-                    input.onchange = () => resolve(input.files?.[0] ?? null);
-                    input.oncancel = () => resolve(null);
-                    input.click();
-                });
-                if (!file) return;
-                toastId = feedback.toast.raw.loading(t('apps.status.installing', "Installing APK..."));
-                await webUsbAdb.installApkFile(activeDevice, file, {
-                    downgrade,
-                    grantPermissions,
-                    allowTest,
-                    installSdcard,
-                });
-                feedback.toast.raw.success(t('apps.success.installed', "APK installed successfully"));
-                fetchPackages();
-                return;
-            }
-
+            if (!activeDevice) return;
             const selected = await open({
                 multiple: false,
                 filters: [{ name: 'APK', extensions: ['apk'] }]
@@ -244,10 +223,11 @@ export function AppsSubTab({ isTestRunning = false, allowActionsDuringTest = fal
                 await invoke("install_package", {
                     device: activeDevice,
                     path: selected,
+                    reinstall,
                     downgrade,
-                    grant_permissions: grantPermissions,
-                    allow_test: allowTest,
-                    install_sdcard: installSdcard,
+                    grantPermissions,
+                    allowTest,
+                    installSdcard,
                 });
                 feedback.toast.raw.success(t('apps.success.installed', "APK installed successfully"));
                 fetchPackages();
@@ -284,7 +264,7 @@ export function AppsSubTab({ isTestRunning = false, allowActionsDuringTest = fal
             if (!isTauriRuntime()) {
                 const toastId = feedback.toast.raw.loading(t('apps.status.downloading', { pkg: pkg.name, defaultValue: `Downloading ${pkg.name}...` }));
                 try {
-                    await invoke("pull_apk", { device: activeDevice, path: pkg.path, destination: `${pkg.name}.apk` });
+                    await invoke("pull_apk", { device: activeDevice, path: pkg.path, destination: toWebDownloadPath(`${pkg.name}.apk`) });
                     feedback.toast.dismiss(toastId);
                     feedback.toast.raw.success(t('apps.success.downloaded', { pkg: pkg.name, defaultValue: `Downloaded ${pkg.name}` }));
                 } catch (err) {

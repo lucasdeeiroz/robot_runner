@@ -1,17 +1,19 @@
 import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { invoke } from "@/lib/transport";
+import { invoke, isTauriRuntime } from "@/lib/transport";
+import { downloadBlob, fileNameOf } from "@/lib/platform/webFiles";
 import { feedback } from "@/lib/feedback";
 import { useFileSave } from "./useFileSave";
 import { useSettings } from "@/lib/settings";
 
 // Number of CSV lines to accumulate before flushing to disk during recording
 const FLUSH_THRESHOLD = 100;
+const MAX_WEB_RECORDING_LINES = 50_000;
 
 export interface AppStats {
-    cpu_usage: number;
-    ram_used: number;
-    fps: number;
+    cpu_usage: number | null;
+    ram_used: number | null;
+    fps: number | null;
 }
 
 export interface DeviceStats {
@@ -203,7 +205,10 @@ export function usePerformanceRecorder(
 
             // Add App stats if present, or empty placeholders to maintain column alignment
             if (stats.app_stats) {
-                line += `,${stats.app_stats.cpu_usage.toFixed(2)},${stats.app_stats.ram_used},${stats.app_stats.fps}`;
+                const appCpu = stats.app_stats.cpu_usage != null ? stats.app_stats.cpu_usage.toFixed(2) : "";
+                const appRam = stats.app_stats.ram_used != null ? String(stats.app_stats.ram_used) : "";
+                const appFps = stats.app_stats.fps != null ? String(stats.app_stats.fps) : "";
+                line += `,${appCpu},${appRam},${appFps}`;
             } else if (recordingHasAppColumnsRef.current) {
                 line += ",,,"; // Maintain column count when app stats are temporarily unavailable
             }
@@ -212,6 +217,14 @@ export function usePerformanceRecorder(
             line += `,${stats.foreground_activity || "N/A"}`;
 
             line += "\n";
+
+            if (!isTauriRuntime()) {
+                // Keep all rows in memory in Web mode so stopping downloads a single complete CSV
+                if (recordedLinesRef.current.length < MAX_WEB_RECORDING_LINES) {
+                    recordedLinesRef.current.push(line);
+                }
+                return;
+            }
 
             recordedLinesRef.current.push(line);
 
@@ -242,10 +255,14 @@ export function usePerformanceRecorder(
             setRecordingStartTime(null);
 
             if (filePath && remainingLines.length > 0) {
-                try {
-                    await invoke('save_file', { path: filePath, content: remainingLines.join(""), append: true });
-                } catch (e) {
-                    feedback.toast.error("performance.save_error", e);
+                if (!isTauriRuntime()) {
+                    downloadBlob(new Blob([remainingLines.join("")], { type: "text/csv;charset=utf-8" }), fileNameOf(filePath));
+                } else {
+                    try {
+                        await invoke('save_file', { path: filePath, content: remainingLines.join(""), append: true });
+                    } catch (e) {
+                        feedback.toast.error("performance.save_error", e);
+                    }
                 }
             }
 
@@ -259,6 +276,17 @@ export function usePerformanceRecorder(
                 (hasAppColumns ? ",App_CPU_%,App_RAM_KB,FPS" : "") + ",Foreground_Activity\n";
 
             recordedLinesRef.current = [];
+
+            if (!isTauriRuntime()) {
+                const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+                recordingFilePathRef.current = `performance_${timestamp}.csv`;
+                recordingHasAppColumnsRef.current = hasAppColumns;
+                recordedLinesRef.current = [header];
+                setIsRecording(true);
+                setRecordingStartTime(Date.now());
+                feedback.toast.success('performance.recording_started');
+                return;
+            }
 
             try {
                 const savedPath = await saveFile(async (filePath) => {

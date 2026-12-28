@@ -2,7 +2,7 @@ import { ScreenMap, UIElementMap } from '@/lib/types';
 import { AIGenerationType, AutonomousActionResponse } from './gemini';
 import { DeepAnalysisContext } from "./historyAnalysisUtils";
 import { formatExistingMaps, getExplorationPrompt, getRefinedTestCasesPrompt, getRefinedPBIPrompt, getRefinedImprovementPrompt, getRefinedBugPrompt, getRefinedRobotScriptPrompt, getFlowchartLayoutPrompt, getElementNamingPrompt, getScreenTaggingPrompt, getTestHistoryAnalysisPrompt, getExecutionSummaryPrompt, getQAAssistantWrapper, getAutonomousAgentPrompt } from "./prompts";
-import { fetch } from '@tauri-apps/plugin-http';
+import { fetch } from '@/lib/platform/http';
 import { withModelRotation } from './aiFallback';
 
 function extractBase64Data(imageBase64: string): { mimeType: string, data: string } {

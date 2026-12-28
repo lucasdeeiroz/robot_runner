@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { readFile } from '@tauri-apps/plugin-fs';
+import { readFile } from '@/lib/platform/fs';
 import { feedback } from '@/lib/feedback';
 
 interface CustomLogoProps {

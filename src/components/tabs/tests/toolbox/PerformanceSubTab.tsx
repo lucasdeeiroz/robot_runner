@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "@/lib/transport";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open } from "@/lib/platform/dialog";
 import { AlertTriangle, Activity, Cpu, Battery, CircuitBoard, Play, Square, Package as PackageIcon, Eye, EyeOff, RefreshCw, Zap, FolderSearch, Settings, ListTree, ChevronUp, ChevronDown, ChevronRight, Columns2 } from "lucide-react";
 import clsx from "clsx";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from "recharts";
@@ -80,13 +80,11 @@ export const PerformanceSubTab = React.memo(function PerformanceSubTab({
     const [isKeepAwake, setIsKeepAwake] = useState(false);
 
     useEffect(() => {
-        if (isKeepAwake) {
-            invoke('enable_keep_awake').catch(e => console.error("Failed to enable keep awake", e));
-        } else {
-            invoke('disable_keep_awake').catch(e => console.error("Failed to disable keep awake", e));
-        }
+        invoke('toggle_wakelock', { enabled: isKeepAwake }).catch(e => console.error("Failed to toggle keep awake", e));
         return () => {
-            invoke('disable_keep_awake').catch(e => console.error("Failed to disable keep awake on cleanup", e));
+            if (isKeepAwake) {
+                invoke('toggle_wakelock', { enabled: false }).catch(e => console.error("Failed to disable keep awake on cleanup", e));
+            }
         };
     }, [isKeepAwake]);
 
@@ -872,8 +870,9 @@ function Card({ title, icon, children }: { title: string, icon: React.ReactNode,
     );
 }
 
-function ProgressBar({ value, max, color }: { value: number, max: number, color: string }) {
-    const percentage = Math.min(100, Math.max(0, (value / max) * 100));
+function ProgressBar({ value, max, color }: { value: number | null | undefined, max: number, color: string }) {
+    const safeValue = value ?? 0;
+    const percentage = max > 0 ? Math.min(100, Math.max(0, (safeValue / max) * 100)) : 0;
     return (
         <div className="w-full bg-outline-variant rounded-2xl h-2.5 mt-4 overflow-hidden">
             <div

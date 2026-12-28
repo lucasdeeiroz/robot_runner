@@ -2,7 +2,7 @@
 import { Input, InputProps } from '../atoms/Input';
 import { Button } from '../atoms/Button';
 import { FolderOpen } from 'lucide-react';
-import { open } from '@tauri-apps/plugin-dialog';
+import { open } from '@/lib/platform/dialog';
 import { feedback } from '@/lib/feedback';
 import { useTranslation } from 'react-i18next';
 

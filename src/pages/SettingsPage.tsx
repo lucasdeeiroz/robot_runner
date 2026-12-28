@@ -14,8 +14,8 @@ const Slack = ({ size = 18 }: { size?: number }) => (
 );
 import { invoke, isTauriRuntime, listen, localBridge } from "@/lib/transport";
 import { useTestSessions } from "@/lib/testSessionStore";
-import { open } from "@tauri-apps/plugin-dialog";
-import { readFile, readTextFile } from "@tauri-apps/plugin-fs";
+import { open } from "@/lib/platform/dialog";
+import { readFile, readTextFile } from "@/lib/platform/fs";
 import { appDataDir, join } from "@tauri-apps/api/path";
 import { openPath } from "@tauri-apps/plugin-opener";
 import clsx from "clsx";

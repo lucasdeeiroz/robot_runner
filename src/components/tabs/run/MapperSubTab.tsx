@@ -22,7 +22,7 @@ import { Switch } from "@/components/atoms/Switch";
 import { UIElementType, UIElementMap, ScreenMap, NavigationData } from '@/lib/types';
 import { saveScreenMap, loadScreenMap, listScreenMaps, deleteScreenMap, exportMapperData, importMapperData } from '@/lib/dashboard/mapperPersistence';
 import { useSettings } from '@/lib/settings';
-import { save, open } from '@tauri-apps/plugin-dialog';
+import { save, open } from '@/lib/platform/dialog';
 import { ConfirmationModal } from '@/components/organisms/ConfirmationModal';
 import EnhanceMapsModal from '@/components/organisms/EnhanceMapsModal';
 import { processAndEnhanceMaps } from '@/lib/dashboard/enhancerEngine';

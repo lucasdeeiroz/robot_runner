@@ -296,6 +296,7 @@ export const pt = {
             clear_all: "Limpar Todos",
             tip: "Dica",
             close: "Fechar",
+            folder_picker_unavailable: "A seleção de pastas está disponível apenas no Robot Runner Desktop. Digite o caminho diretamente se estiver usando o Local Bridge.",
             export: "Exportar",
             export_success: "Exportado com sucesso!",
             check_connection: "Verificar Conexão",

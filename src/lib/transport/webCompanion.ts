@@ -1,3 +1,4 @@
+import { shellEscape } from "./shellEscape";
 import { uint8ArrayToBase64, webUsbAdb } from "./webUsbAdb";
 
 export const COMPANION_PACKAGE = "com.lucasdeeiroz.robotrunner";
@@ -15,6 +16,16 @@ interface WebCompanionSession {
 }
 
 const sessions = new Map<string, WebCompanionSession>();
+
+// Invalidate token delivery state whenever a USB device disconnects or reboots
+webUsbAdb.subscribe(() => {
+    for (const [device, session] of sessions) {
+        if (!webUsbAdb.getEntry(device)) {
+            session.tokenDelivered = false;
+            session.lastRestartAt = 0;
+        }
+    }
+});
 
 function generateToken(): string {
     const bytes = new Uint8Array(32);
@@ -87,6 +98,13 @@ interface RawHttpResponse {
     bodyBytes: Uint8Array;
 }
 
+/** The server did not receive the request, so sending it again cannot repeat an action. */
+class CompanionUnreachableError extends Error {
+    constructor(cause: unknown) {
+        super(`Companion is not reachable: ${cause instanceof Error ? cause.message : String(cause)}`);
+    }
+}
+
 async function rawHttpOverWebUsbSocket(
     device: string,
     method: string,
@@ -95,7 +113,9 @@ async function rawHttpOverWebUsbSocket(
     token: string | undefined,
     timeoutMs: number
 ): Promise<RawHttpResponse> {
-    const socket = await webUsbAdb.createSocket(device, `tcp:${COMPANION_REMOTE_PORT}`);
+    const socket = await webUsbAdb.createSocket(device, `tcp:${COMPANION_REMOTE_PORT}`).catch((error: unknown) => {
+        throw new CompanionUnreachableError(error);
+    });
     const encoder = new TextEncoder();
     const bodyBytesToSend = body !== undefined ? encoder.encode(body) : null;
 
@@ -148,7 +168,10 @@ async function rawHttpOverWebUsbSocket(
             return concatChunks(chunks);
         };
 
-        const rawBytes = await Promise.race([readAll(), timeoutPromise]);
+        const readAllPromise = readAll();
+        // Avoid unhandled rejection if timeoutPromise settles first and closing the socket rejects readAll
+        readAllPromise.catch(() => undefined);
+        const rawBytes = await Promise.race([readAllPromise, timeoutPromise]);
         const headerEnd = findHeaderEnd(rawBytes);
         if (headerEnd === -1) {
             throw new Error("Companion returned incomplete HTTP response over WebUSB socket");
@@ -229,6 +252,7 @@ export async function companionRequestBytesWeb(
             needsToken ? session.token : undefined,
             timeoutMs
         );
+        // A rejected token means the request was not executed
         if (res.status === 401 && needsToken && Date.now() - session.lastRestartAt > RESTART_COOLDOWN_MS) {
             await startCompanionServerWeb(device, 300);
             await new Promise((r) => setTimeout(r, 600));
@@ -236,7 +260,8 @@ export async function companionRequestBytesWeb(
         }
         return res;
     } catch (err) {
-        if (Date.now() - session.lastRestartAt > RESTART_COOLDOWN_MS) {
+        const canResend = method.toUpperCase() === "GET" || err instanceof CompanionUnreachableError;
+        if (canResend && Date.now() - session.lastRestartAt > RESTART_COOLDOWN_MS) {
             await startCompanionServerWeb(device, 300);
             await new Promise((r) => setTimeout(r, 900));
             return await rawHttpOverWebUsbSocket(
@@ -294,7 +319,7 @@ export async function enableCompanionAccessibilityWeb(device: string): Promise<v
     const joined = services.join(":");
     await webUsbAdb.shellText(
         device,
-        `settings put secure enabled_accessibility_services "${joined}" && settings put secure accessibility_enabled 1`
+        `settings put secure enabled_accessibility_services ${shellEscape(joined)} && settings put secure accessibility_enabled 1`
     );
 }
 

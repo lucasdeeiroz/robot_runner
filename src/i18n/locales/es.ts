@@ -294,6 +294,7 @@ export const es = {
             clear_all: "Borrar Todos",
             tip: "Consejo",
             close: "Cerrar",
+            folder_picker_unavailable: "La selección de carpetas solo está disponible en Robot Runner Desktop. Escriba la ruta directamente si usa Local Bridge.",
             export: "Exportar",
             export_success: "¡Exportado con éxito!",
             show_details: "Mostrar detalles",

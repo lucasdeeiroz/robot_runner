@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { invoke } from '@/lib/transport';
+import { invoke, isTauriRuntime } from '@/lib/transport';
 import { Modal } from './Modal';
 import { AiResponse } from '../molecules/AiResponse';
 import { toast } from 'sonner';
@@ -53,9 +53,15 @@ const HistoryAIAnalysisModal: React.FC<HistoryAIAnalysisModalProps> = ({
 
     const loadCachedAnalysis = async () => {
         try {
-            const store = await load('ai_cache.json', { autoSave: true, defaults: {} });
             const key = `history_analysis_${logsPath.replace(/[^a-zA-Z0-9]/g, '_')}`;
-            const saved = await store.get<SavedAnalysis>(key);
+            let saved: SavedAnalysis | undefined;
+            if (isTauriRuntime()) {
+                const store = await load('ai_cache.json', { autoSave: true, defaults: {} });
+                saved = await store.get<SavedAnalysis>(key);
+            } else {
+                const raw = localStorage.getItem(`ai_cache:${key}`);
+                saved = raw ? (JSON.parse(raw) as SavedAnalysis) : undefined;
+            }
             if (saved) {
                 setLastAnalysis(saved);
                 setAnalysisResult(saved.result);
@@ -71,14 +77,18 @@ const HistoryAIAnalysisModal: React.FC<HistoryAIAnalysisModalProps> = ({
 
     const saveAnalysisToCache = async (result: string, limit: number) => {
         try {
-            const store = await load('ai_cache.json', { autoSave: true, defaults: {} });
             const key = `history_analysis_${logsPath.replace(/[^a-zA-Z0-9]/g, '_')}`;
             const data: SavedAnalysis = {
                 result,
                 date: new Date().toISOString(),
                 limit
             };
-            await store.set(key, data);
+            if (isTauriRuntime()) {
+                const store = await load('ai_cache.json', { autoSave: true, defaults: {} });
+                await store.set(key, data);
+            } else {
+                localStorage.setItem(`ai_cache:${key}`, JSON.stringify(data));
+            }
             setLastAnalysis(data);
         } catch (e) {
             console.error("Failed to save AI cache:", e);

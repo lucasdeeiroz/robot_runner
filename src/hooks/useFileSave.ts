@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { save } from '@tauri-apps/plugin-dialog';
+import { save } from '@/lib/platform/dialog';
+import { toWebDownloadPath } from '@/lib/platform/webFiles';
 import { join, dirname, documentDir } from '@tauri-apps/api/path';
 import { isTauriRuntime } from '@/lib/transport';
 import { AppSettings, useSettings } from '@/lib/settings';
@@ -37,10 +38,11 @@ export function useFileSave({ fileType, extensions, defaultNamePrefix, settingPa
         try {
             const filename = generateFilename();
             if (!isTauriRuntime()) {
-                await actionCallback(filename);
+                const targetPath = toWebDownloadPath(filename);
+                await actionCallback(targetPath);
                 setLastSavedPath(filename);
                 feedback.toast.success(successMessageKey);
-                return filename;
+                return targetPath;
             }
             let filePath: string | null = null;
 

@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { save } from '@tauri-apps/plugin-dialog';
-import { writeTextFile } from '@tauri-apps/plugin-fs';
+import { save } from '@/lib/platform/dialog';
+import { writeTextFile } from '@/lib/platform/fs';
 import { Button } from '@/components/atoms/Button';
 import { feedback } from '@/lib/feedback';
 import { IncomingSnippetData } from '@/hooks/useCompanion';

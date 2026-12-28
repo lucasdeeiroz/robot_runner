@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { invoke, isTauriRuntime, localBridge } from "@/lib/transport";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open } from "@/lib/platform/dialog";
 import { Folder, File as FileIcon, ChevronRight, CornerLeftUp, FileText, FileCode, FolderSearch, Settings, RefreshCw, ArrowDownToLine, CirclePlus, CircleMinus, GitCommitVertical, CloudUpload } from "lucide-react";
 import { ExpressiveLoading } from "@/components/atoms/ExpressiveLoading";
 import clsx from "clsx";

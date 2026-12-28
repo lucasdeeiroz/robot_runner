@@ -296,6 +296,7 @@ export const en = {
             clear_all: "Clear All",
             tip: "Tip",
             close: "Close",
+            folder_picker_unavailable: "Folder selection is only available in Robot Runner Desktop. Type the path directly if using Local Bridge.",
             export: "Export",
             export_success: "Exported successfully!",
             show_details: "Show details",

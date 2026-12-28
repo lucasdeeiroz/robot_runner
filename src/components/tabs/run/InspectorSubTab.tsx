@@ -91,7 +91,7 @@ export function InspectorSubTab({ selectedDevice, isActive, isTestRunning = fals
                 feedback.toast.success(t('inspector.export_xml_success'));
                 return;
             }
-            const { save } = await import('@tauri-apps/plugin-dialog');
+            const { save } = await import('@/lib/platform/dialog');
             const filePath = await save({
                 filters: [{
                     name: 'XML Document',

@@ -10,6 +10,8 @@ import { HistoryCharts } from '@/components/organisms/HistoryCharts';
 import { invoke, isTauriRuntime, webUsbAdb } from '@/lib/transport';
 import { TestLog, getCachedHistory, setCachedHistory } from '@/lib/historyCache';
 import { useSettings } from '@/lib/settings';
+import { useAuth } from '@/lib/authStore';
+import { fetchGlobalHistory } from '@/lib/testHistorySync';
 import { feedback } from '@/lib/feedback';
 import { logEvent } from '@/lib/analytics';
 import { Button } from '@/components/atoms/Button';
@@ -33,7 +35,9 @@ interface HomeSubTabProps {
 
 export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
     const { t } = useTranslation();
-    const { settings } = useSettings();
+    const { settings, profiles, activeProfileId } = useSettings();
+    const { user } = useAuth();
+    const activeProfileName = profiles.find(p => p.id === activeProfileId)?.name || 'Default';
     const { devices, loading: loadingDevices, loadDevices, webUsbSupported, bridgeConnected, connectWebUsbDevice } = useDevices();
     const [isBridgeModalOpen, setIsBridgeModalOpen] = useState(false);
     const [desktopBridgeRunning, setDesktopBridgeRunning] = useState(false);
@@ -102,27 +106,34 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
         return () => clearInterval(interval);
     }, []);
 
-    // Load history once
+    // Load history once (Local Desktop/Bridge logs, or Cloud Firestore history in Web Mode)
     useEffect(() => {
-        if (!isTauriRuntime()) return;
+        let cancelled = false;
         const fetchHistory = async () => {
-            if (loadingHistory) return;
             setLoadingHistory(true);
             try {
-                const logs = await invoke<TestLog[]>('get_test_history', {
-                    customPath: settings.paths.logs || null,
-                    refresh: false
-                });
-                setHistory(logs);
-                setCachedHistory(logs);
+                let logs: TestLog[] = [];
+                if (isTauriRuntime() || bridgeConnected) {
+                    logs = await invoke<TestLog[]>('get_test_history', {
+                        customPath: settings.paths.logs || null,
+                        refresh: false
+                    });
+                } else if (user?.uid && activeProfileName) {
+                    logs = await fetchGlobalHistory(user.uid, activeProfileName);
+                }
+                if (!cancelled) {
+                    setHistory(logs);
+                    setCachedHistory(logs);
+                }
             } catch (e) {
                 console.error("Failed to load history for Home dashboard:", e);
             } finally {
-                setLoadingHistory(false);
+                if (!cancelled) setLoadingHistory(false);
             }
         };
-        fetchHistory();
-    }, [settings.paths.logs]);
+        void fetchHistory();
+        return () => { cancelled = true; };
+    }, [settings.paths.logs, bridgeConnected, user?.uid, activeProfileName]);
 
     const handleMirror = async (device: Device) => {
         try {
