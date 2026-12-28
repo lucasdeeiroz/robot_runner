@@ -182,7 +182,10 @@ export function pullProfiles(
             continue;
         }
 
-        if (known?.rev === cloud.rev) continue; // Nothing new; local edits/deletions are pushed later
+        // An app version unaware of logos may have recorded this same revision without them
+        const missedLogos = known !== undefined && !cloud.logosUnknown
+            && !isSame(pickLogos(known.data.settings), pickLogos(cloud.data.settings));
+        if (known?.rev === cloud.rev && !missedLogos) continue; // Local edits/deletions are pushed later
 
         const logoSource = known?.data ?? mine;
         const incoming = cloud.logosUnknown && logoSource
