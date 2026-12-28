@@ -1342,6 +1342,23 @@ export const pt = {
             rerun_error: "Falha ao reexecutar"
         },
         settings: {
+            cloud_sync: {
+                title: "Sincronização da conta",
+                status: {
+                    signed_out: "Entre com o Google para sincronizar perfis e configurações entre Desktop e Web.",
+                    disabled: "A sincronização está desligada neste dispositivo.",
+                    syncing: "Sincronizando...",
+                    synced: "Perfis e configurações estão atualizados.",
+                    error: "Não foi possível sincronizar. Suas alterações estão salvas neste dispositivo.",
+                    account_changed: "Este dispositivo tem perfis de outra conta. Escolha como continuar.",
+                },
+                local_only: "Chaves de API, tokens e caminhos de pastas ficam somente neste dispositivo.",
+                retry: "Tentar novamente",
+                merge: "Adicionar a esta conta",
+                replace: "Usar os dados desta conta",
+                replace_title: "Substituir os dados deste dispositivo?",
+                replace_description: "Os perfis locais, incluindo chaves de API e caminhos de pastas, serão removidos deste dispositivo e substituídos pelos dados da conta conectada. Esta ação não pode ser desfeita.",
+            },
             logo: {
                 read_error: "Falha ao ler arquivo de logo. Tente novamente.",
                 select_error: "Falha ao selecionar logo"

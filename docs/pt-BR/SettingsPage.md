@@ -12,3 +12,17 @@ O hub de configuração global do Robot Runner, gerenciando desde caminhos de bi
 
 ### Como Usar
 Acessível via o ícone de engrenagem na barra lateral. Qualquer mudança nos Caminhos é validada em tempo real com ícones de verificação.
+
+### Sincronização da Conta
+
+Entre com o Google para usar os mesmos perfis no **Desktop** e na **Web**.
+
+1. Entre com a mesma conta Google em cada dispositivo.
+2. Abra **Configurações > Perfis** e confira o cartão **Sincronização da conta**. As alterações são enviadas automaticamente após alguns segundos.
+3. Use a chave do cartão para desligar a sincronização somente naquele dispositivo.
+
+- **O que sincroniza:** perfis, suas configurações, comandos ADB salvos, configurações de exploração e filtros do Checkup. O perfil ativo é escolhido em cada dispositivo.
+- **O que fica no dispositivo:** chaves de API, tokens, URLs e cabeçalhos de webhooks, caminhos de pastas, logos e zoom. Preencha esses campos uma vez por dispositivo.
+- **Não coloque senhas em argumentos de ferramentas ou comandos salvos**, pois esses campos são sincronizados.
+- **Primeira sincronização:** se um perfil já estava personalizado dos dois lados, a versão da conta é mantida e a local vira uma cópia terminada em **(local)**.
+- **Troca de conta:** a sincronização pausa até você escolher **Adicionar a esta conta** ou **Usar os dados desta conta**.

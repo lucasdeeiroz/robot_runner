@@ -5,6 +5,7 @@ import { invoke, isTauriRuntime, localBridge, webUsbAdb } from './transport';
 import { feedback } from './feedback';
 import { checkForUpdates, UpdateInfo } from './updater';
 import { getRemoteString } from './remoteConfig';
+import { SECRET_PATHS } from './cloudSync/merge';
 import { DEFAULT_GEMINI_MODEL, isDeprecatedGeminiModel, resolveActiveGeminiModel } from './dashboard/geminiCatalog';
 
 export interface SystemVersions {
@@ -174,7 +175,7 @@ export interface AppSettings {
 const VALID_LOGCAT_LEVELS = ['V', 'D', 'I', 'W', 'E', 'F', 'S'];
 const isValidLogcatLevel = (level: string | undefined): boolean => !level || VALID_LOGCAT_LEVELS.includes(level);
 
-const getDefaultSettings = (): AppSettings => ({
+export const getDefaultSettings = (): AppSettings => ({
     language: 'en_US',
     zoomFactor: 1.0,
     theme: 'dark',
@@ -340,20 +341,6 @@ interface SettingsStoreData {
     activeProfileId: string;
     profiles: Record<string, Profile>;
 }
-
-const SECRET_PATHS = [
-    ['geminiApiKey'],
-    ['claudeApiKey'],
-    ['openaiApiKey'],
-    ['antigravityApiKey'],
-    ['claudeCodeToken'],
-    ['tools', 'ngrokToken'],
-    ['azureDevOps', 'pat'],
-    ['jira', 'apiToken'],
-    ['testLink', 'devKey'],
-    ['webhooks', 'slackUrl'],
-    ['webhooks', 'teamsUrl']
-];
 
 async function encryptValue(val: string | undefined | null): Promise<string> {
     if (!val || typeof val !== 'string' || val.trim() === '' || val.startsWith('enc:')) {
@@ -576,6 +563,8 @@ interface SettingsContextType {
     setMultipleSettings: (newSettings: Partial<AppSettings>) => void;
     createProfile: (name: string, initialSettings?: Partial<AppSettings>) => void;
     importSettingsStore: (importedData: any) => void;
+    /** Replaces every profile, keeping the active one when it still exists. Resolves once saved. */
+    replaceProfiles: (profiles: Profile[]) => Promise<void>;
     switchProfile: (id: string) => void;
     renameProfile: (id: string, name: string) => void;
     deleteProfile: (id: string) => void;
@@ -930,6 +919,19 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         }
     };
 
+    const replaceProfiles = async (profiles: Profile[]) => {
+        const activeProfileId = profiles.some(p => p.id === storeData.activeProfileId)
+            ? storeData.activeProfileId
+            : profiles[0].id;
+        const newData: SettingsStoreData = {
+            activeProfileId,
+            // Profiles synced from an older app version may lack newer fields
+            profiles: Object.fromEntries(profiles.map(p => [p.id, { ...p, settings: deepMerge(getDefaultSettings(), p.settings) }]))
+        };
+        setStoreData(newData);
+        await saveStore(newData);
+    };
+
     const switchProfile = (id: string) => {
         if (storeData.profiles[id]) {
             const newData = { ...storeData, activeProfileId: id };
@@ -1154,6 +1156,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
             setMultipleSettings,
             createProfile,
             importSettingsStore,
+            replaceProfiles,
             switchProfile,
             renameProfile,
             deleteProfile,

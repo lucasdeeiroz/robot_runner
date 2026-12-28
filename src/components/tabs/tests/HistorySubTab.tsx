@@ -58,6 +58,9 @@ interface HistorySubTabCacheEntry {
 }
 const historySubTabCacheMap = new Map<string, HistorySubTabCacheEntry>();
 
+// A browser without the Local Bridge has no file system logs, only cloud records
+const hasLocalLogs = () => isTauriRuntime() || localBridge.isConnected();
+
 export function HistorySubTab({ onNavigate }: HistorySubTabProps) {
     const { user } = useAuth();
     const { t } = useTranslation();
@@ -157,18 +160,15 @@ export function HistorySubTab({ onNavigate }: HistorySubTabProps) {
     }, [settings.paths.logs, user?.uid, activeProfileName, settings.automationFramework]);
 
     const loadHistory = async (refresh: boolean = false) => {
-        if (!isTauriRuntime() && !localBridge.isConnected()) {
-            setHistory([]);
-            setLoadingHistory(false);
-            return;
-        }
         setLoadingHistory(true);
         try {
             // 1. Load Local Logs from File System
-            const localLogs = await invoke<TestLog[]>('get_test_history', {
-                customPath: settings.paths.logs || null,
-                refresh: refresh
-            });
+            const localLogs = hasLocalLogs()
+                ? await invoke<TestLog[]>('get_test_history', {
+                    customPath: settings.paths.logs || null,
+                    refresh: refresh
+                })
+                : [];
 
             const currentFramework = settings.automationFramework || 'robot';
 
@@ -610,7 +610,7 @@ export function HistorySubTab({ onNavigate }: HistorySubTabProps) {
                 {/* Empty State / Not Configured */}
                 {!loadingHistory && filteredHistory.length === 0 && (
                     <div className="flex flex-col items-center justify-center text-on-surface/80 border-2 border-dashed border-outline-variant/30 rounded-2xl m-4 p-6 text-center">
-                        {!settings.paths.logs ? (
+                        {!settings.paths.logs && hasLocalLogs() ? (
                             <>
                                 <div className="p-4 bg-primary/10 rounded-full text-primary mb-4">
                                     <PieChart size={48} className="opacity-40" />

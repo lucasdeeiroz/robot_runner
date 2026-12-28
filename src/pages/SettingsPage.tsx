@@ -29,6 +29,7 @@ import { getAvailableModels as getOpenAIModels } from "@/lib/dashboard/openai";
 import { migrateScreenMaps } from "@/lib/dashboard/mapperPersistence";
 import { Modal } from "@/components/organisms/Modal";
 import { ConfirmationModal } from "@/components/organisms/ConfirmationModal";
+import { CloudSyncPanel } from "@/components/organisms/CloudSyncPanel";
 import { testJiraConnection } from "@/lib/integrations/jira";
 import { testAzureConnection } from "@/lib/integrations/azureDevOps";
 import { testTestLinkConnection } from "@/lib/integrations/testLink";
@@ -1629,6 +1630,7 @@ export function SettingsPage({ onNavigate: _onNavigate }: SettingsPageProps) {
                     </>
                 }
             >
+                <CloudSyncPanel />
                 <div className={clsx(
                     "mt-4 grid gap-6 items-end",
                     settings.usageMode === 'automator' ? "grid-cols-1 md:grid-cols-3" : "grid-cols-1 md:grid-cols-2"
