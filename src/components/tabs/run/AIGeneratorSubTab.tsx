@@ -18,7 +18,7 @@ import { generateRefinedTestCases as generateWithClaudeCode } from '@/lib/dashbo
 import { getAiContext } from '@/lib/dashboard/historyAnalysisUtils';
 import { exportToXlsx, exportToDocx } from '@/lib/dashboard/export';
 import { addToHistory } from '../dashboard/HistoryPanel';
-import { save } from '@tauri-apps/plugin-dialog';
+import { save } from '@/lib/platform/dialog';
 import { invoke, isTauriRuntime } from '@/lib/transport';
 import clsx from 'clsx';
 import { createJiraIssue } from '@/lib/integrations/jira';

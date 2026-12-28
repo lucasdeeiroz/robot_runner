@@ -66,10 +66,20 @@ export function WebMirrorModal() {
     const dragStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
     const activeRef = useRef(false);
     const pausedRef = useRef(false);
+    const recordingRef = useRef(false);
+    const deviceUdidRef = useRef<string | null>(null);
 
     useEffect(() => {
         pausedRef.current = isPaused;
     }, [isPaused]);
+
+    useEffect(() => {
+        recordingRef.current = isRecording;
+    }, [isRecording]);
+
+    useEffect(() => {
+        deviceUdidRef.current = deviceUdid;
+    }, [deviceUdid]);
 
     // Subscribe to both DOM embedded-mirror events (Desktop & Web) and web transport "open-web-mirror" events
     useEffect(() => {
@@ -102,7 +112,16 @@ export function WebMirrorModal() {
     }, []);
 
     const closeModal = useCallback(() => {
+        const activeDevice = deviceUdidRef.current;
+        if (recordingRef.current && activeDevice) {
+            // Stop orphaned screenrecord process on device without blocking modal dismissal
+            void invoke("run_adb_command", {
+                device: activeDevice,
+                args: ["shell", "pkill -2 screenrecord || killall -2 screenrecord"],
+            }).catch(() => undefined);
+        }
         activeRef.current = false;
+        recordingRef.current = false;
         setDeviceUdid(null);
         setFrameSrc(null);
         setIsRecording(false);

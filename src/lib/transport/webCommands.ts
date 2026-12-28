@@ -1,10 +1,25 @@
 import { WEB_SETTINGS_KEY } from "./storageKeys";
 import type { Device } from "@/lib/types";
 import { emitWebEvent } from "./eventBus";
-import { webUsbAdb, type WebUsbStreamHandle } from "./webUsbAdb";
+import { uint8ArrayToBase64, webUsbAdb, type WebUsbStreamHandle } from "./webUsbAdb";
+import { shellEscape } from "./shellEscape";
+import { parseBatteryInfo, parseMemInfo, queryBatteryAudit, queryDeviceStats, queryProcesses, startPolling } from "./webDeviceStats";
+import {
+    isWebDmesgActive,
+    isWebLogcatActive,
+    readWebDmesgBuffer,
+    readWebLogcatBuffer,
+    startWebDmesg,
+    startWebLogcat,
+    stopWebDmesg,
+    stopWebLogcat,
+} from "./webLogcat";
+import { listWebFilePaths, readWebFile, readWebFolder, removeWebFile, writeWebFile } from "./webVfs";
+import { downloadBlob, fileNameOf, getWebFile, isWebFilePath } from "@/lib/platform/webFiles";
 import {
     COMPANION_REMOTE_PORT,
     checkCompanionInstalledWeb,
+    companionRequestBytesWeb,
     companionRequestTextWeb,
     enableCompanionAccessibilityWeb,
     fetchCompanionScreenshotWeb,
@@ -14,135 +29,71 @@ import {
     stopCompanionServerWeb,
 } from "./webCompanion";
 
-interface LogcatSession {
-    device: string;
-    sessionId: string;
-    buffer: string[];
-    stream: WebUsbStreamHandle;
-    tagFilter?: string;
-    packageFilter?: string;
-}
-
-interface DmesgSession {
-    device: string;
-    buffer: string[];
-    stream: WebUsbStreamHandle;
-}
-
-const logcatSessions = new Map<string, LogcatSession>();
-const dmesgSessions = new Map<string, DmesgSession>();
 const activeShellCommands = new Map<string, WebUsbStreamHandle>();
 const screenRecordingStreams = new Map<string, WebUsbStreamHandle>();
-const performanceIntervals = new Map<string, ReturnType<typeof setInterval>>();
+const activePolls = new Map<string, () => void>();
+const PM_FAILURE = /^\s*(Failure|Error)\b/m;
 
-const WEB_REPORTS_KEY = "robot_runner_web_reports_v1";
-const WEB_VFS_PREFIX = "robot_runner_web_vfs:";
+const UI_CHANGE_MARKERS = [
+    "ActivityTaskManager: START",
+    "ActivityTaskManager: Displayed",
+    "WINDOW_STATE_CHANGE",
+    "focusChanged",
+    "InputDispatcher: Focus entered",
+    "InputDispatcher: Focus left",
+    "AccessibilityManager: sendAccessibilityEvent",
+];
+const REPORTS_FOLDER = "web-reports";
+const REMOTE_RECORDING = "/sdcard/robot_runner_rec.mp4";
 
-function shellEscape(arg: string): string {
-    if (/^[a-zA-Z0-9._/:=@+-]+$/.test(arg)) return arg;
-    return `'${arg.replace(/'/g, "'\\''")}'`;
-}
-
-function parseBatteryInfo(raw: string): {
-    level: number;
-    temp: number;
-    status: string;
-    powerSource: string;
-    isCharging: boolean;
-} {
-    let level = 0;
-    let scale = 100;
-    let temp = 0;
-    let statusCode = 1;
-    let ac = false;
-    let usb = false;
-    let wireless = false;
-
-    for (const line of raw.split(/\r?\n/)) {
-        const trimmed = line.trim();
-        const colonIdx = trimmed.indexOf(":");
-        if (colonIdx === -1) continue;
-        const key = trimmed.slice(0, colonIdx).trim().toLowerCase();
-        const val = trimmed.slice(colonIdx + 1).trim();
-
-        if (key === "level") level = parseInt(val, 10) || 0;
-        else if (key === "scale") scale = parseInt(val, 10) || 100;
-        else if (key === "temperature") temp = (parseInt(val, 10) || 0) / 10;
-        else if (key === "status") statusCode = parseInt(val, 10) || 1;
-        else if (key === "ac powered") ac = val === "true";
-        else if (key === "usb powered") usb = val === "true";
-        else if (key === "wireless powered") wireless = val === "true";
-    }
-
-    const normalizedLevel = scale > 0 ? Math.round((level / scale) * 100) : level;
-    const statusMap: Record<number, string> = {
-        2: "Charging",
-        3: "Discharging",
-        4: "Not charging",
-        5: "Full",
-    };
-    const powerSource = ac ? "AC" : usb ? "USB" : wireless ? "Wireless" : "Battery";
-    const isCharging = statusCode === 2 || statusCode === 5 || ac || usb || wireless;
-
-    return {
-        level: Math.max(0, Math.min(100, normalizedLevel)),
-        temp,
-        status: statusMap[statusCode] || "Unknown",
-        powerSource,
-        isCharging,
-    };
-}
-
-function parseMemInfo(raw: string): { total: number; used: number } {
-    let total = 0;
-    let available = 0;
-    let free = 0;
-
-    for (const line of raw.split(/\r?\n/)) {
-        const trimmed = line.trim();
-        if (trimmed.startsWith("MemTotal:")) {
-            total = parseInt(trimmed.replace(/\D+/g, ""), 10) || 0;
-        } else if (trimmed.startsWith("MemAvailable:")) {
-            available = parseInt(trimmed.replace(/\D+/g, ""), 10) || 0;
-        } else if (trimmed.startsWith("MemFree:")) {
-            free = parseInt(trimmed.replace(/\D+/g, ""), 10) || 0;
-        }
-    }
-
-    const avail = available > 0 ? available : free;
-    const used = total > avail ? total - avail : 0;
-    return { total, used };
-}
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 function parseStorageDf(raw: string): { total: number; used: number } {
-    const lines = raw
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter(Boolean);
-
-    for (let i = 1; i < lines.length; i++) {
-        const parts = lines[i].split(/\s+/);
-        if (parts.length >= 3) {
-            const total = parseInt(parts[1], 10);
-            const used = parseInt(parts[2], 10);
-            if (!Number.isNaN(total) && !Number.isNaN(used)) {
-                return { total, used };
-            }
-        }
+    for (const line of raw.split(/\r?\n/).slice(1)) {
+        const [, total, used] = line.trim().split(/\s+/).map((part) => parseInt(part, 10));
+        if (!Number.isNaN(total) && !Number.isNaN(used) && used !== undefined) return { total, used };
     }
     return { total: 0, used: 0 };
 }
 
-function triggerBrowserDownload(blob: Blob, filename: string): void {
-    if (typeof document === "undefined") return;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+/** Same output as the Desktop command: a JPEG that fits in the given box. */
+async function captureCompressedScreenshot(serial: string, maxWidth: number, maxHeight: number): Promise<string> {
+    const png = await webUsbAdb.captureScreenshotBytes(serial);
+    const bitmap = await createImageBitmap(new Blob([png as BlobPart], { type: "image/png" }));
+    const scale = Math.min(1, maxWidth / bitmap.width, maxHeight / bitmap.height);
+    const canvas = new OffscreenCanvas(Math.round(bitmap.width * scale), Math.round(bitmap.height * scale));
+    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const jpeg = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.8 });
+    return uint8ArrayToBase64(new Uint8Array(await jpeg.arrayBuffer()));
+}
+
+let wakeLock: WakeLockSentinel | null = null;
+async function setBrowserAwake(enabled: boolean): Promise<void> {
+    if (enabled && !wakeLock && "wakeLock" in navigator) {
+        // Denied in background tabs or with low battery; keeping the screen on is only a convenience
+        wakeLock = await navigator.wakeLock.request("screen").catch(() => null);
+        wakeLock?.addEventListener("release", () => { wakeLock = null; });
+    } else if (!enabled) {
+        await wakeLock?.release();
+        wakeLock = null;
+    }
+}
+
+function startPoll(key: string, serial: string, intervalMs: number, poll: () => Promise<void>): void {
+    activePolls.get(key)?.();
+    activePolls.set(key, startPolling(serial, intervalMs, poll));
+}
+
+function stopPoll(key: string): void {
+    activePolls.get(key)?.();
+    activePolls.delete(key);
+}
+
+function readMeta(html: string, pattern: RegExp): string | undefined {
+    const value = html.match(pattern)?.[1]?.trim();
+    if (!value) return undefined;
+    return new DOMParser().parseFromString(value, "text/html").documentElement.textContent ?? undefined;
 }
 
 async function queryDeviceInfo(serial: string): Promise<Device> {
@@ -175,63 +126,6 @@ async function queryDeviceInfo(serial: string): Promise<Device> {
     };
 }
 
-async function queryDeviceStats(serial: string, targetPackage?: string) {
-    const script =
-        "dumpsys battery; echo '---SEP---'; cat /proc/meminfo 2>/dev/null; echo '---SEP---'; top -b -n 1 2>/dev/null | head -n 12; echo '---SEP---'; dumpsys window displays 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -n 2";
-    const stdout = await webUsbAdb.shellText(serial, script);
-    const parts = stdout.split("---SEP---");
-
-    const battery = parseBatteryInfo(parts[0] || "");
-    const mem = parseMemInfo(parts[1] || "");
-    const topRaw = parts[2] || "";
-
-    let cpuUsage = 0;
-    const idleMatch = topRaw.match(/(\d+(?:\.\d+)?)%\s*idle/i);
-    if (idleMatch) {
-        cpuUsage = Math.max(0, Math.min(100, 100 - parseFloat(idleMatch[1])));
-    } else {
-        const userMatch = topRaw.match(/(\d+(?:\.\d+)?)%\s*user/i);
-        const sysMatch = topRaw.match(/(\d+(?:\.\d+)?)%\s*sys/i);
-        if (userMatch || sysMatch) {
-            cpuUsage = Math.min(
-                100,
-                (userMatch ? parseFloat(userMatch[1]) : 0) + (sysMatch ? parseFloat(sysMatch[1]) : 0)
-            );
-        }
-    }
-
-    const focusRaw = (parts[3] || "").trim();
-    const focusMatch = focusRaw.match(/([a-zA-Z0-9_.]+\/[a-zA-Z0-9_.$-]+)/);
-    const foregroundActivity = focusMatch ? focusMatch[1] : undefined;
-
-    let appStats: { cpu_usage: number; ram_used: number; fps: number } | undefined;
-    if (targetPackage) {
-        const memRaw = await webUsbAdb
-            .shellText(serial, `dumpsys meminfo ${shellEscape(targetPackage)} 2>/dev/null | grep -E "TOTAL\\s+" | head -n 1`)
-            .catch(() => "");
-        const pssMatch = memRaw.match(/TOTAL\s+(\d+)/);
-        appStats = {
-            cpu_usage: 0,
-            ram_used: pssMatch ? parseInt(pssMatch[1], 10) : 0,
-            fps: 0,
-        };
-    }
-
-    return {
-        cpu_usage: Number(cpuUsage.toFixed(1)),
-        ram_used: mem.used,
-        ram_total: mem.total,
-        battery_level: battery.level,
-        temperature: battery.temp,
-        battery_status: battery.status,
-        battery_power_source: battery.powerSource,
-        app_stats: appStats ?? null,
-        foreground_activity: foregroundActivity ?? null,
-        screen_state: "ON",
-        telemetry_source: "WebUSB ADB",
-    };
-}
-
 function getStringArg(args: Record<string, unknown> | undefined, ...keys: string[]): string {
     if (!args) return "";
     for (const key of keys) {
@@ -242,23 +136,20 @@ function getStringArg(args: Record<string, unknown> | undefined, ...keys: string
     return "";
 }
 
-function getBoolArg(args: Record<string, unknown> | undefined, ...keys: string[]): boolean {
-    if (!args) return false;
-    for (const key of keys) {
-        const value = args[key];
-        if (typeof value === "boolean") return value;
-    }
-    return false;
+function requireBoolArg(args: Record<string, unknown> | undefined, key: string): boolean {
+    const value = args?.[key];
+    if (typeof value !== "boolean") throw new Error(`Missing "${key}" argument.`);
+    return value;
 }
 
 function getNumArg(args: Record<string, unknown> | undefined, fallback: number, ...keys: string[]): number {
     if (!args) return fallback;
     for (const key of keys) {
         const value = args[key];
-        if (typeof value === "number" && !Number.isNaN(value)) return value;
+        if (typeof value === "number" && Number.isFinite(value)) return value;
         if (typeof value === "string" && value.trim() !== "") {
             const parsed = Number(value);
-            if (!Number.isNaN(parsed)) return parsed;
+            if (Number.isFinite(parsed)) return parsed;
         }
     }
     return fallback;
@@ -292,7 +183,38 @@ const DESKTOP_ONLY_COMMANDS = new Set([
     "create_venv",
     "install_requirements",
     "apply_portable_update",
+    "check_environment",
+    "dispatch_telemetry_event",
+    "get_ai_context",
+    "get_execution_failures",
+    "get_folder_size",
+    "get_host_local_ip",
+    "get_node_children",
+    "get_reports_dir",
+    "get_robot_test_cases",
+    "get_tool_version",
+    "list_files",
+    "open_log_folder",
+    "parse_robot_xml",
+    "read_compressed_image_base64",
+    "read_file_tail",
+    "resolve_test_path",
+    "save_node_ai_analysis",
+    "save_test_summary",
+    "save_web_screenshot",
+    "send_web_input",
+    "start_web_recording",
+    "stop_test",
+    "stop_web_recording",
 ]);
+
+function unsupportedAdbError(subcommand: string): Error {
+    return new Error(`"adb ${subcommand}" is not available in the browser. Use "shell" commands, or Robot Runner Desktop.`);
+}
+
+function desktopOnlyError(cmd: string): Error {
+    return new Error(`Command "${cmd}" requires Robot Runner Desktop (installable or portable) or a Local Bridge.`);
+}
 
 export async function invokeWebCommand<T>(
     cmd: string,
@@ -311,6 +233,7 @@ export async function invokeWebCommand<T>(
 
         case "start_adb_server":
         case "restart_adb_server": {
+            webUsbAdb.clearReleased();
             await webUsbAdb.reconnectAuthorizedDevices();
             return "WebUSB ADB ready" as T;
         }
@@ -323,7 +246,9 @@ export async function invokeWebCommand<T>(
 
         case "adb_disconnect": {
             const target = getStringArg(args, "target", "device", "address");
-            if (target) await webUsbAdb.disconnectDevice(target);
+            // Wireless targets (ip + port) only exist on Desktop
+            if (!target) throw desktopOnlyError(cmd);
+            await webUsbAdb.disconnectDevice(target);
             return "Disconnected" as T;
         }
 
@@ -376,7 +301,7 @@ export async function invokeWebCommand<T>(
 
             if (rawArgs[0] === "shell") {
                 const shellCmd = rawArgs.slice(1).join(" ");
-                return (await webUsbAdb.shellText(device, shellCmd)).trim() as T;
+                return (await webUsbAdb.shellChecked(device, shellCmd)) as T;
             }
             if (rawArgs[0] === "get-state") {
                 return (webUsbAdb.getEntry(device) ? "device" : "offline") as T;
@@ -388,16 +313,25 @@ export async function invokeWebCommand<T>(
                 const target = rawArgs[1] ? ` ${shellEscape(rawArgs[1])}` : "";
                 return (await webUsbAdb.shellText(device, `reboot${target}`)).trim() as T;
             }
-            return (await webUsbAdb.shellText(device, rawArgs.map(shellEscape).join(" "))).trim() as T;
+            if (rawArgs[0] === "logcat") {
+                return (await webUsbAdb.shellChecked(device, rawArgs.map(shellEscape).join(" "))) as T;
+            }
+            throw unsupportedAdbError(rawArgs[0]);
         }
 
         case "start_adb_command": {
             const id = getStringArg(args, "id");
             const device = getStringArg(args, "device");
             const rawCommand = getStringArg(args, "command").trim();
-            const shellCmd = rawCommand.startsWith("shell ")
-                ? rawCommand.slice("shell ".length)
-                : rawCommand;
+            const [subcommand, ...rest] = rawCommand.split(/\s+/);
+            if (subcommand !== "shell" && subcommand !== "logcat" && subcommand !== "reboot") {
+                throw unsupportedAdbError(subcommand);
+            }
+            const shellCmd = subcommand === "shell"
+                ? rawCommand.slice("shell".length).trim()
+                : subcommand === "reboot"
+                    ? (rest[0] ? `reboot ${shellEscape(rest[0])}` : "reboot")
+                    : rawCommand;
 
             const handle = await webUsbAdb.spawnLineStream(
                 device,
@@ -427,7 +361,7 @@ export async function invokeWebCommand<T>(
             const device = getStringArg(args, "device");
             const x = getNumArg(args, 0, "x");
             const y = getNumArg(args, 0, "y");
-            await webUsbAdb.shellText(device, `input tap ${x} ${y}`);
+            await webUsbAdb.shellChecked(device, `input tap ${x} ${y}`);
             return undefined as T;
         }
 
@@ -438,21 +372,21 @@ export async function invokeWebCommand<T>(
             const x2 = getNumArg(args, 0, "x2");
             const y2 = getNumArg(args, 0, "y2");
             const ms = getNumArg(args, 300, "ms");
-            await webUsbAdb.shellText(device, `input swipe ${x1} ${y1} ${x2} ${y2} ${ms}`);
+            await webUsbAdb.shellChecked(device, `input swipe ${x1} ${y1} ${x2} ${y2} ${ms}`);
             return undefined as T;
         }
 
         case "adb_input_keyevent": {
             const device = getStringArg(args, "device");
             const keycode = getStringArg(args, "keycode");
-            await webUsbAdb.shellText(device, `input keyevent ${shellEscape(keycode)}`);
+            await webUsbAdb.shellChecked(device, `input keyevent ${shellEscape(keycode)}`);
             return undefined as T;
         }
 
         case "adb_input_text": {
             const device = getStringArg(args, "device");
             const text = getStringArg(args, "text");
-            await webUsbAdb.shellText(device, `input text ${shellEscape(text)}`);
+            await webUsbAdb.shellChecked(device, `input text ${shellEscape(text)}`);
             return undefined as T;
         }
 
@@ -461,7 +395,7 @@ export async function invokeWebCommand<T>(
             const namespace = getStringArg(args, "namespace");
             const key = getStringArg(args, "key");
             const value = getStringArg(args, "value");
-            await webUsbAdb.shellText(
+            await webUsbAdb.shellChecked(
                 device,
                 `settings put ${shellEscape(namespace)} ${shellEscape(key)} ${shellEscape(value)}`
             );
@@ -473,7 +407,7 @@ export async function invokeWebCommand<T>(
             const namespace = getStringArg(args, "namespace");
             const key = getStringArg(args, "key");
             return (
-                await webUsbAdb.shellText(device, `settings get ${shellEscape(namespace)} ${shellEscape(key)}`)
+                await webUsbAdb.shellChecked(device, `settings get ${shellEscape(namespace)} ${shellEscape(key)}`)
             ).trim() as T;
         }
 
@@ -488,20 +422,21 @@ export async function invokeWebCommand<T>(
         }
 
         // ---- Inspector & Screenshots ----
-        case "get_screenshot":
         case "get_compressed_screenshot": {
+            const deviceId = getStringArg(args, "deviceId", "device_id", "device");
+            return (await captureCompressedScreenshot(deviceId, getNumArg(args, 800, "maxWidth"), getNumArg(args, 800, "maxHeight"))) as T;
+        }
+
+        case "get_screenshot": {
             const deviceId = getStringArg(args, "deviceId", "device_id", "device");
             return (await webUsbAdb.captureScreenshotBase64(deviceId)) as T;
         }
 
         case "save_screenshot": {
             const device = getStringArg(args, "device");
-            const b64 = await webUsbAdb.captureScreenshotBase64(device);
-            const binary = atob(b64);
-            const bytes = new Uint8Array(binary.length);
-            for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-            const filename = `screenshot_${device}_${Date.now()}.png`;
-            triggerBrowserDownload(new Blob([bytes], { type: "image/png" }), filename);
+            const bytes = await webUsbAdb.captureScreenshotBytes(device);
+            const filename = fileNameOf(getStringArg(args, "path") || `screenshot_${device}_${Date.now()}.png`);
+            downloadBlob(new Blob([bytes as BlobPart], { type: "image/png" }), filename);
             return filename as T;
         }
 
@@ -538,31 +473,31 @@ export async function invokeWebCommand<T>(
         case "adb_hardware_battery_set": {
             const device = getStringArg(args, "device");
             const level = getNumArg(args, 50, "level");
-            await webUsbAdb.shellText(device, `dumpsys battery set level ${level}`);
+            await webUsbAdb.shellChecked(device, `dumpsys battery set level ${level}`);
             return undefined as T;
         }
         case "adb_hardware_battery_reset": {
-            await webUsbAdb.shellText(getStringArg(args, "device"), "dumpsys battery reset");
+            await webUsbAdb.shellChecked(getStringArg(args, "device"), "dumpsys battery reset");
             return undefined as T;
         }
         case "adb_hardware_battery_unplug": {
-            await webUsbAdb.shellText(getStringArg(args, "device"), "dumpsys battery unplug");
+            await webUsbAdb.shellChecked(getStringArg(args, "device"), "dumpsys battery unplug");
             return undefined as T;
         }
         case "adb_hardware_network_wifi": {
-            const action = getBoolArg(args, "enable") ? "enable" : "disable";
-            await webUsbAdb.shellText(getStringArg(args, "device"), `svc wifi ${action}`);
+            const action = requireBoolArg(args, "enable") ? "enable" : "disable";
+            await webUsbAdb.shellChecked(getStringArg(args, "device"), `svc wifi ${action}`);
             return undefined as T;
         }
         case "adb_hardware_network_data": {
-            const action = getBoolArg(args, "enable") ? "enable" : "disable";
-            await webUsbAdb.shellText(getStringArg(args, "device"), `svc data ${action}`);
+            const action = requireBoolArg(args, "enable") ? "enable" : "disable";
+            await webUsbAdb.shellChecked(getStringArg(args, "device"), `svc data ${action}`);
             return undefined as T;
         }
         case "adb_hardware_airplane_mode": {
             const device = getStringArg(args, "device");
-            const enable = getBoolArg(args, "enable");
-            await webUsbAdb.shellText(
+            const enable = requireBoolArg(args, "enable");
+            await webUsbAdb.shellChecked(
                 device,
                 `settings put global airplane_mode_on ${enable ? 1 : 0} && am broadcast -a android.intent.action.AIRPLANE_MODE --ez state ${enable}`
             );
@@ -572,13 +507,13 @@ export async function invokeWebCommand<T>(
             const device = getStringArg(args, "device");
             const action = getStringArg(args, "action");
             const extras = Array.isArray(args?.extras) ? (args.extras as string[]).map(shellEscape).join(" ") : "";
-            await webUsbAdb.shellText(device, `am broadcast -a ${shellEscape(action)} ${extras}`.trim());
+            await webUsbAdb.shellChecked(device, `am broadcast -a ${shellEscape(action)} ${extras}`.trim(), PM_FAILURE);
             return undefined as T;
         }
         case "adb_hardware_dnd": {
             const device = getStringArg(args, "device");
-            const enable = getBoolArg(args, "enable");
-            await webUsbAdb.shellText(
+            const enable = requireBoolArg(args, "enable");
+            await webUsbAdb.shellChecked(
                 device,
                 `cmd notification set_dnd ${enable ? "on" : "off"} && settings put global zen_mode ${enable ? 2 : 0}`
             );
@@ -586,28 +521,28 @@ export async function invokeWebCommand<T>(
         }
         case "adb_hardware_dark_mode": {
             const device = getStringArg(args, "device");
-            const enable = getBoolArg(args, "enable");
-            await webUsbAdb.shellText(device, `cmd uimode night ${enable ? "yes" : "no"}`);
+            const enable = requireBoolArg(args, "enable");
+            await webUsbAdb.shellChecked(device, `cmd uimode night ${enable ? "yes" : "no"}`);
             return undefined as T;
         }
         case "adb_hardware_screen_rotation": {
             const device = getStringArg(args, "device");
-            const autoRotate = getBoolArg(args, "autoRotate", "auto_rotate");
+            const autoRotate = requireBoolArg(args, "autoRotate");
             const rotation = getNumArg(args, 0, "rotation");
             const cmdStr = autoRotate
                 ? "settings put system accelerometer_rotation 1"
                 : `settings put system accelerometer_rotation 0 && settings put system user_rotation ${rotation}`;
-            await webUsbAdb.shellText(device, cmdStr);
+            await webUsbAdb.shellChecked(device, cmdStr);
             return undefined as T;
         }
         case "adb_hardware_keep_awake": {
-            const enable = getBoolArg(args, "enable");
-            await webUsbAdb.shellText(getStringArg(args, "device"), `svc power stayon ${enable}`);
+            const enable = requireBoolArg(args, "enable");
+            await webUsbAdb.shellChecked(getStringArg(args, "device"), `svc power stayon ${enable}`);
             return undefined as T;
         }
         case "adb_hardware_volume_mute": {
-            const mute = getBoolArg(args, "mute");
-            await webUsbAdb.shellText(
+            const mute = requireBoolArg(args, "mute");
+            await webUsbAdb.shellChecked(
                 getStringArg(args, "device"),
                 `media volume --stream 3 --set ${mute ? 0 : 10}`
             );
@@ -618,24 +553,23 @@ export async function invokeWebCommand<T>(
             const uri = getStringArg(args, "uri");
             const pkg = getStringArg(args, "package");
             const pkgArg = pkg ? ` ${shellEscape(pkg)}` : "";
-            await webUsbAdb.shellText(
+            await webUsbAdb.shellChecked(
                 device,
-                `am start -W -a android.intent.action.VIEW -d ${shellEscape(uri)}${pkgArg}`
-            );
+                `am start -W -a android.intent.action.VIEW -d ${shellEscape(uri)}${pkgArg}`, PM_FAILURE);
             return undefined as T;
         }
         case "adb_hardware_permission": {
             const device = getStringArg(args, "device");
             const pkg = getStringArg(args, "package");
             const permission = getStringArg(args, "permission");
-            const action = getBoolArg(args, "grant") ? "grant" : "revoke";
-            await webUsbAdb.shellText(device, `pm ${action} ${shellEscape(pkg)} ${shellEscape(permission)}`);
+            const action = requireBoolArg(args, "grant") ? "grant" : "revoke";
+            await webUsbAdb.shellChecked(device, `pm ${action} ${shellEscape(pkg)} ${shellEscape(permission)}`, PM_FAILURE);
             return undefined as T;
         }
         case "adb_hardware_locale": {
             const device = getStringArg(args, "device");
             const locale = getStringArg(args, "locale");
-            await webUsbAdb.shellText(device, `setprop persist.sys.locale ${shellEscape(locale)}`);
+            await webUsbAdb.shellChecked(device, `setprop persist.sys.locale ${shellEscape(locale)}`);
             return undefined as T;
         }
 
@@ -726,37 +660,36 @@ export async function invokeWebCommand<T>(
         case "uninstall_package": {
             const device = getStringArg(args, "device");
             const pkg = getStringArg(args, "package");
-            return (await webUsbAdb.shellText(device, `pm uninstall ${shellEscape(pkg)}`)) as T;
+            return (await webUsbAdb.shellChecked(device, `pm uninstall ${shellEscape(pkg)}`, PM_FAILURE)) as T;
         }
         case "enable_package": {
             const device = getStringArg(args, "device");
             const pkg = getStringArg(args, "package");
-            return (await webUsbAdb.shellText(device, `pm enable ${shellEscape(pkg)}`)) as T;
+            return (await webUsbAdb.shellChecked(device, `pm enable ${shellEscape(pkg)}`, PM_FAILURE)) as T;
         }
         case "disable_package": {
             const device = getStringArg(args, "device");
             const pkg = getStringArg(args, "package");
-            return (await webUsbAdb.shellText(device, `pm disable-user --user 0 ${shellEscape(pkg)}`)) as T;
+            return (await webUsbAdb.shellChecked(device, `pm disable-user --user 0 ${shellEscape(pkg)}`, PM_FAILURE)) as T;
         }
         case "clear_package": {
             const device = getStringArg(args, "device");
             const pkg = getStringArg(args, "package");
-            return (await webUsbAdb.shellText(device, `pm clear ${shellEscape(pkg)}`)) as T;
+            return (await webUsbAdb.shellChecked(device, `pm clear ${shellEscape(pkg)}`, PM_FAILURE)) as T;
         }
         case "launch_package": {
             const device = getStringArg(args, "device");
             const pkg = getStringArg(args, "package");
             return (
-                await webUsbAdb.shellText(
+                await webUsbAdb.shellChecked(
                     device,
-                    `monkey -p ${shellEscape(pkg)} -c android.intent.category.LAUNCHER 1`
-                )
+                    `monkey -p ${shellEscape(pkg)} -c android.intent.category.LAUNCHER 1`, PM_FAILURE)
             ) as T;
         }
         case "force_stop_package": {
             const device = getStringArg(args, "device");
             const pkg = getStringArg(args, "package");
-            return (await webUsbAdb.shellText(device, `am force-stop ${shellEscape(pkg)}`)) as T;
+            return (await webUsbAdb.shellChecked(device, `am force-stop ${shellEscape(pkg)}`, PM_FAILURE)) as T;
         }
         case "get_focused_package": {
             const device = getStringArg(args, "device");
@@ -769,8 +702,8 @@ export async function invokeWebCommand<T>(
         }
         case "set_stay_on": {
             const device = getStringArg(args, "device");
-            const enable = getBoolArg(args, "enable");
-            await webUsbAdb.shellText(device, `svc power stayon ${enable}`);
+            const enable = requireBoolArg(args, "enabled");
+            await webUsbAdb.shellChecked(device, `svc power stayon ${enable}`);
             return undefined as T;
         }
         case "get_app_version": {
@@ -781,7 +714,20 @@ export async function invokeWebCommand<T>(
                 `dumpsys package ${shellEscape(pkg)} 2>/dev/null | grep versionName | head -n 1`
             );
             const match = raw.match(/versionName=([^\s]+)/);
-            return (match ? match[1] : "Unknown") as T;
+            if (!match) throw new Error(`Version not found for package ${pkg}.`);
+            return match[1] as T;
+        }
+
+        case "install_package": {
+            const flag = (...keys: string[]) => keys.some((key) => args?.[key] === true);
+            const output = await webUsbAdb.installApkFile(getStringArg(args, "device"), getWebFile(getStringArg(args, "path")), {
+                reinstall: args?.reinstall !== false,
+                downgrade: flag("downgrade"),
+                grantPermissions: flag("grantPermissions", "grant_permissions"),
+                allowTest: flag("allowTest", "allow_test"),
+                installSdcard: flag("installSdcard", "install_sdcard"),
+            });
+            return output as T;
         }
 
         case "pull_apk": {
@@ -790,12 +736,7 @@ export async function invokeWebCommand<T>(
             const destination = getStringArg(args, "destination") || "app.apk";
             const filename = destination.split(/[\\/]/).pop() || "app.apk";
             const bytes = await webUsbAdb.pullFileBytes(device, remotePath);
-            const blobBytes = new Uint8Array(bytes.byteLength);
-            blobBytes.set(bytes);
-            triggerBrowserDownload(
-                new Blob([blobBytes], { type: "application/vnd.android.package-archive" }),
-                filename
-            );
+            downloadBlob(new Blob([bytes as BlobPart], { type: "application/vnd.android.package-archive" }), filename);
             return filename as T;
         }
 
@@ -816,217 +757,97 @@ export async function invokeWebCommand<T>(
                 await prev.stop();
                 screenRecordingStreams.delete(device);
             }
-            const handle = await webUsbAdb.spawnLineStream(
-                device,
-                "screenrecord --verbose /sdcard/robot_runner_rec.mp4",
-                () => undefined,
-                () => {
-                    screenRecordingStreams.delete(device);
-                }
-            );
+            const output: string[] = [];
+            const handle = await webUsbAdb.spawnLineStream(device, `screenrecord ${REMOTE_RECORDING} 2>&1`, (line) => output.push(line));
+            const exitedEarly = await Promise.race([handle.exited.then(() => true), wait(1_000).then(() => false)]);
+            if (exitedEarly) {
+                throw new Error(output.join(" ").trim() || "The device could not start the screen recording.");
+            }
+            // Kept after the device's own time limit ends the recording, so it can still be saved
             screenRecordingStreams.set(device, handle);
             return "Recording started via WebUSB" as T;
         }
 
         case "stop_screen_recording": {
             const device = getStringArg(args, "device");
-            const localPath = getStringArg(args, "localPath", "local_path") || `recording_${device}_${Date.now()}.mp4`;
-            const filename = localPath.split(/[\\/]/).pop() || `recording_${device}.mp4`;
+            const filename = fileNameOf(getStringArg(args, "localPath", "local_path") || `recording_${device}_${Date.now()}.mp4`);
 
-            // Send SIGINT so Android's screenrecord finalizes the MP4 moov atom cleanly
-            await webUsbAdb.shellText(device, "pkill -2 screenrecord 2>/dev/null || killall -2 screenrecord 2>/dev/null || true");
+            // SIGINT lets screenrecord finish the MP4; the file is complete once the process exits
+            await webUsbAdb.shellText(device, "pkill -2 screenrecord || killall -2 screenrecord");
             const handle = screenRecordingStreams.get(device);
-            if (handle) {
-                screenRecordingStreams.delete(device);
-                await handle.stop().catch(() => undefined);
-            }
-            await new Promise((r) => setTimeout(r, 900));
+            await Promise.race([handle ? handle.exited : wait(2_000), wait(10_000)]);
+            await handle?.stop();
+            screenRecordingStreams.delete(device);
 
-            try {
-                const bytes = await webUsbAdb.pullFileBytes(device, "/sdcard/robot_runner_rec.mp4");
-                if (bytes.byteLength < 100) {
-                    throw new Error("Failed to pull video: recorded MP4 file is empty.");
-                }
-                const blobBytes = new Uint8Array(bytes.byteLength);
-                blobBytes.set(bytes);
-                triggerBrowserDownload(new Blob([blobBytes], { type: "video/mp4" }), filename);
-                return filename as T;
-            } finally {
-                await webUsbAdb.shellText(device, "rm -f /sdcard/robot_runner_rec.mp4").catch(() => undefined);
+            const bytes = await webUsbAdb.pullFileBytes(device, REMOTE_RECORDING);
+            if (bytes.byteLength < 100) {
+                throw new Error("Failed to pull video: recorded MP4 file is empty.");
             }
+            downloadBlob(new Blob([bytes as BlobPart], { type: "video/mp4" }), filename);
+            // Only after the video is safe in the browser
+            await webUsbAdb.shellText(device, `rm -f ${REMOTE_RECORDING}`).catch(() => undefined);
+            return filename as T;
         }
 
         // ---- Logcat Streaming ----
         case "start_logcat": {
-            const device = getStringArg(args, "device");
-            const sessionId = getStringArg(args, "sessionId", "session_id") || "default";
-            const key = `${device}_${sessionId}`;
-
-            const prev = logcatSessions.get(key);
-            if (prev) {
-                await prev.stream.stop();
-                logcatSessions.delete(key);
-            }
-
-            const buffer: string[] = [];
-            let batch: string[] = [];
-            let flushTimer: ReturnType<typeof setTimeout> | null = null;
-
-            const flush = () => {
-                if (flushTimer) {
-                    clearTimeout(flushTimer);
-                    flushTimer = null;
-                }
-                if (batch.length === 0) return;
-                emitWebEvent("logcat-data", {
-                    device,
-                    session_id: sessionId,
-                    lines: batch,
-                });
-                batch = [];
-            };
-
-            const stream = await webUsbAdb.spawnLineStream(
-                device,
-                "logcat -v threadtime",
-                (line) => {
-                    buffer.push(line);
-                    if (buffer.length > 5000) buffer.splice(0, 500);
-                    batch.push(line);
-                    if (batch.length >= 50) {
-                        flush();
-                    } else if (!flushTimer) {
-                        flushTimer = setTimeout(flush, 150);
-                    }
-                },
-                () => {
-                    flush();
-                    logcatSessions.delete(key);
-                }
-            );
-
-            logcatSessions.set(key, {
-                device,
-                sessionId,
-                buffer,
-                stream,
-                tagFilter: getStringArg(args, "tagFilter", "tag_filter") || undefined,
-                packageFilter: getStringArg(args, "packageFilter", "package_filter") || undefined,
+            await startWebLogcat({
+                device: getStringArg(args, "device"),
+                sessionId: getStringArg(args, "sessionId", "session_id") || "default",
+                packageName: getStringArg(args, "filter") || undefined,
+                level: getStringArg(args, "level") || undefined,
+                extraTags: getStringArg(args, "extraTags") || undefined,
             });
-            return "Logcat started via WebUSB" as T;
+            return "Logcat started" as T;
         }
 
         case "stop_logcat": {
-            const device = getStringArg(args, "device");
-            const sessionId = getStringArg(args, "sessionId", "session_id") || "default";
-            const key = `${device}_${sessionId}`;
-            const session = logcatSessions.get(key);
-            if (session) {
-                logcatSessions.delete(key);
-                await session.stream.stop();
-            }
+            await stopWebLogcat(getStringArg(args, "device"), getStringArg(args, "sessionId", "session_id") || "default");
             return "Logcat stopped" as T;
         }
 
-        case "is_logcat_active": {
-            const device = getStringArg(args, "device");
-            const sessionId = getStringArg(args, "sessionId", "session_id") || "default";
-            return logcatSessions.has(`${device}_${sessionId}`) as T;
-        }
+        case "is_logcat_active":
+            return isWebLogcatActive(getStringArg(args, "device"), getStringArg(args, "sessionId", "session_id") || "default") as T;
 
         case "fetch_logcat_buffer": {
-            const device = getStringArg(args, "device");
             const sessionId = getStringArg(args, "sessionId", "session_id") || "default";
-            const offset = getNumArg(args, 0, "offset");
-            const session = logcatSessions.get(`${device}_${sessionId}`);
-            if (!session) return [[], 0] as T;
-            const slice = session.buffer.slice(offset);
-            return [slice, session.buffer.length] as T;
+            return readWebLogcatBuffer(getStringArg(args, "device"), sessionId, getNumArg(args, 0, "offset")) as T;
         }
 
         case "get_logcat_details": {
-            const device = getStringArg(args, "device");
             const sessionId = getStringArg(args, "sessionId", "session_id") || "default";
-            const session = logcatSessions.get(`${device}_${sessionId}`);
-            return {
-                active: Boolean(session),
-                tag_filter: session?.tagFilter ?? null,
-                package_filter: session?.packageFilter ?? null,
-            } as T;
+            return { is_active: isWebLogcatActive(getStringArg(args, "device"), sessionId), output_file: null } as T;
         }
 
         case "check_ui_change": {
             const device = getStringArg(args, "device");
-            const xml = await invokeWebCommand<string>("get_xml_dump", { deviceId: device });
-            return { changed: true, hash: String(xml.length) } as T;
+            const lastFocus = getStringArg(args, "lastFocus", "last_focus");
+            const focusRaw = await webUsbAdb.shellText(device, "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | head -n 1");
+            const focus = focusRaw.trim();
+            if (lastFocus && lastFocus !== focus) return [true, focus] as T;
+            const recentLog = await webUsbAdb.shellText(device, "logcat -d -t 50");
+            return [UI_CHANGE_MARKERS.some((marker) => recentLog.includes(marker)), focus] as T;
         }
 
         // ---- Dmesg Streaming ----
         case "start_dmesg": {
-            const device = getStringArg(args, "device");
-            const prev = dmesgSessions.get(device);
-            if (prev) {
-                await prev.stream.stop();
-                dmesgSessions.delete(device);
-            }
-
-            const buffer: string[] = [];
-            let batch: string[] = [];
-            let flushTimer: ReturnType<typeof setTimeout> | null = null;
-
-            const flush = () => {
-                if (flushTimer) {
-                    clearTimeout(flushTimer);
-                    flushTimer = null;
-                }
-                if (batch.length === 0) return;
-                emitWebEvent("dmesg-data", { device, lines: batch });
-                batch = [];
-            };
-
-            const stream = await webUsbAdb.spawnLineStream(
-                device,
-                "dmesg -w 2>/dev/null || dmesg",
-                (line) => {
-                    buffer.push(line);
-                    if (buffer.length > 5000) buffer.splice(0, 500);
-                    batch.push(line);
-                    if (batch.length >= 40) flush();
-                    else if (!flushTimer) flushTimer = setTimeout(flush, 200);
-                },
-                () => {
-                    flush();
-                    dmesgSessions.delete(device);
-                }
-            );
-
-            dmesgSessions.set(device, { device, buffer, stream });
-            return "Dmesg started via WebUSB" as T;
+            await startWebDmesg(getStringArg(args, "device"));
+            return "Dmesg started" as T;
         }
 
         case "stop_dmesg": {
-            const device = getStringArg(args, "device");
-            const session = dmesgSessions.get(device);
-            if (session) {
-                dmesgSessions.delete(device);
-                await session.stream.stop();
-            }
+            await stopWebDmesg(getStringArg(args, "device"));
             return "Dmesg stopped" as T;
         }
 
         case "is_dmesg_active":
-            return dmesgSessions.has(getStringArg(args, "device")) as T;
+            return isWebDmesgActive(getStringArg(args, "device")) as T;
 
-        case "fetch_dmesg_buffer": {
-            const device = getStringArg(args, "device");
-            const offset = getNumArg(args, 0, "offset");
-            const session = dmesgSessions.get(device);
-            if (!session) return [[], 0] as T;
-            return [session.buffer.slice(offset), session.buffer.length] as T;
-        }
+        case "fetch_dmesg_buffer":
+            return readWebDmesgBuffer(getStringArg(args, "device"), getNumArg(args, 0, "offset")) as T;
 
         case "get_dmesg_details":
-            return { active: dmesgSessions.has(getStringArg(args, "device")) } as T;
+            return { is_active: isWebDmesgActive(getStringArg(args, "device")), output_file: null } as T;
 
         // ---- Performance & Battery ----
         case "get_device_stats": {
@@ -1038,56 +859,44 @@ export async function invokeWebCommand<T>(
         case "start_performance_stream": {
             const device = getStringArg(args, "device");
             const pkg = getStringArg(args, "package") || undefined;
-            const prev = performanceIntervals.get(device);
-            if (prev) clearInterval(prev);
-
-            const poll = async () => {
-                if (!webUsbAdb.getEntry(device)) {
-                    const timer = performanceIntervals.get(device);
-                    if (timer) clearInterval(timer);
-                    performanceIntervals.delete(device);
-                    return;
-                }
-                try {
-                    const stats = await queryDeviceStats(device, pkg);
-                    emitWebEvent("device-performance", { device, stats });
-                } catch (err) {
-                    console.warn("[WebUSB Performance] Poll failed:", err);
-                }
-            };
-
-            void poll();
-            performanceIntervals.set(device, setInterval(poll, 3000));
+            startPoll(`perf_${device}`, device, getNumArg(args, 3000, "intervalMs", "interval_ms"), async () => {
+                emitWebEvent("device-performance", { device, stats: await queryDeviceStats(device, pkg) });
+            });
             return undefined as T;
         }
 
         case "stop_performance_stream": {
+            stopPoll(`perf_${getStringArg(args, "device")}`);
+            return undefined as T;
+        }
+
+        case "start_process_monitor_stream": {
             const device = getStringArg(args, "device");
-            const prev = performanceIntervals.get(device);
-            if (prev) {
-                clearInterval(prev);
-                performanceIntervals.delete(device);
-            }
+            startPoll(`proc_${device}`, device, getNumArg(args, 3000, "intervalMs", "interval_ms"), async () => {
+                emitWebEvent("process_monitor_update", { device, processes: await queryProcesses(device) });
+            });
+            return undefined as T;
+        }
+
+        case "stop_process_monitor_stream": {
+            stopPoll(`proc_${getStringArg(args, "device")}`);
+            return undefined as T;
+        }
+
+        case "enable_keep_awake":
+        case "disable_keep_awake":
+        case "toggle_wakelock": {
+            await setBrowserAwake(cmd === "toggle_wakelock" ? requireBoolArg(args, "enabled") : cmd === "enable_keep_awake");
             return undefined as T;
         }
 
         case "reset_battery_stats": {
-            await webUsbAdb.shellText(getStringArg(args, "device"), "dumpsys batterystats --reset");
+            await webUsbAdb.shellChecked(getStringArg(args, "device"), "dumpsys batterystats --reset");
             return undefined as T;
         }
 
-        case "get_battery_audit": {
-            const device = getStringArg(args, "device");
-            const raw = await webUsbAdb.shellText(device, "dumpsys battery");
-            const battery = parseBatteryInfo(raw);
-            return {
-                level: battery.level,
-                temperature: battery.temp,
-                status: battery.status,
-                power_source: battery.powerSource,
-                top_consumers: [],
-            } as T;
-        }
+        case "get_battery_audit":
+            return (await queryBatteryAudit(getStringArg(args, "device"))) as T;
 
         // ---- Browser-Local Settings, VFS, & Reports Persistence ----
         case "get_portable_settings":
@@ -1107,94 +916,78 @@ export async function invokeWebCommand<T>(
 
         case "fs_exists": {
             const path = getStringArg(args, "path");
-            if (localStorage.getItem(WEB_VFS_PREFIX + path) !== null) return true as T;
-            const prefix = WEB_VFS_PREFIX + path.replace(/\/+$/, "") + "/";
-            for (let i = 0; i < localStorage.length; i++) {
-                const k = localStorage.key(i);
-                if (k && k.startsWith(prefix)) return true as T;
-            }
-            return false as T;
+            return ((await readWebFile(path)) !== null || (await listWebFilePaths(path)).length > 0) as T;
         }
 
         case "fs_mkdir":
             return undefined as T;
 
-        case "fs_write_text_file": {
-            const path = getStringArg(args, "path");
-            const content = getStringArg(args, "content");
-            localStorage.setItem(WEB_VFS_PREFIX + path, content);
-            return undefined as T;
-        }
-
+        case "read_file":
         case "fs_read_text_file": {
             const path = getStringArg(args, "path");
-            const val = localStorage.getItem(WEB_VFS_PREFIX + path);
-            if (val === null) throw new Error(`File not found in browser storage: ${path}`);
-            return val as T;
+            if (isWebFilePath(path)) return (await getWebFile(path).text()) as T;
+            const file = await readWebFile(path);
+            if (!file) throw new Error(`File not found in browser storage: ${path}`);
+            return file.content as T;
         }
 
         case "fs_remove_file": {
-            const path = getStringArg(args, "path");
-            localStorage.removeItem(WEB_VFS_PREFIX + path);
+            await removeWebFile(getStringArg(args, "path"));
             return undefined as T;
         }
 
         case "fs_read_dir_names": {
             const dir = getStringArg(args, "path").replace(/\/+$/, "");
-            const prefix = WEB_VFS_PREFIX + dir + "/";
-            const names = new Set<string>();
-            for (let i = 0; i < localStorage.length; i++) {
-                const k = localStorage.key(i);
-                if (k && k.startsWith(prefix)) {
-                    const rest = k.slice(prefix.length);
-                    const firstSegment = rest.split("/")[0];
-                    if (firstSegment) names.add(firstSegment);
-                }
-            }
-            return Array.from(names) as T;
+            const names = (await listWebFilePaths(dir)).map((path) => path.slice(dir.length + 1).split("/")[0]);
+            return Array.from(new Set(names)) as T;
         }
 
-        case "save_file": {
+        case "save_file":
+        case "fs_write_text_file": {
             const path = getStringArg(args, "path") || `export_${Date.now()}.txt`;
             const content = getStringArg(args, "content");
-            const filename = path.split(/[\\/]/).pop() || "export.txt";
-            triggerBrowserDownload(new Blob([content], { type: "text/plain;charset=utf-8" }), filename);
-            return filename as T;
+            if (path.startsWith("web-maps/")) {
+                await writeWebFile(path, content);
+                return undefined as T;
+            }
+            downloadBlob(new Blob([content], { type: "text/plain;charset=utf-8" }), path);
+            return fileNameOf(path) as T;
         }
 
         case "list_app_reports": {
-            try {
-                const raw = localStorage.getItem(WEB_REPORTS_KEY);
-                return (raw ? JSON.parse(raw) : []) as T;
-            } catch {
-                return [] as T;
-            }
+            const reports = await readWebFolder(REPORTS_FOLDER);
+            return reports
+                .map(({ path, content, modified }) => ({
+                    name: fileNameOf(path),
+                    path,
+                    size_bytes: new Blob([content]).size,
+                    modified_timestamp: modified,
+                    title: readMeta(content, /<title>([^<]*)<\/title>/i),
+                    result: readMeta(content, /<meta name="report-result" content="([^"]*)"/i),
+                    analyst: readMeta(content, /<meta name="report-analyst" content="([^"]*)"/i),
+                    comments: readMeta(content, /<meta name="report-comments" content="([^"]*)"/i),
+                }))
+                .sort((a, b) => b.modified_timestamp - a.modified_timestamp) as T;
         }
 
         case "save_app_report": {
-            const fileName = getStringArg(args, "fileName", "file_name") || `report_${Date.now()}.html`;
-            const htmlContent = getStringArg(args, "content", "htmlContent");
-            const path = `web-reports/${fileName}`;
-            localStorage.setItem(WEB_VFS_PREFIX + path, htmlContent);
-            const list = await invokeWebCommand<Array<Record<string, unknown>>>("list_app_reports");
-            const updated = [
-                {
-                    name: fileName,
-                    path,
-                    size: new Blob([htmlContent]).size,
-                    modified: new Date().toISOString(),
-                },
-                ...list.filter((r) => r.path !== path),
-            ];
-            localStorage.setItem(WEB_REPORTS_KEY, JSON.stringify(updated));
+            const filename = getStringArg(args, "filename") || `report_${Date.now()}.html`;
+            const path = `${REPORTS_FOLDER}/${filename.replace(/[^\p{L}\p{N}_.-]/gu, "_")}`;
+            await writeWebFile(path, getStringArg(args, "content"));
             return path as T;
         }
 
         case "delete_app_report": {
+            await removeWebFile(getStringArg(args, "path"));
+            return undefined as T;
+        }
+
+        case "open_path": {
             const path = getStringArg(args, "path");
-            localStorage.removeItem(WEB_VFS_PREFIX + path);
-            const list = await invokeWebCommand<Array<Record<string, unknown>>>("list_app_reports");
-            localStorage.setItem(WEB_REPORTS_KEY, JSON.stringify(list.filter((r) => r.path !== path)));
+            const file = await readWebFile(path);
+            if (!file) throw desktopOnlyError(cmd);
+            // Downloaded rather than opened: a tab with this address would run the report as part of the app
+            downloadBlob(new Blob([file.content], { type: "text/html;charset=utf-8" }), path);
             return undefined as T;
         }
 
@@ -1244,7 +1037,21 @@ export async function invokeWebCommand<T>(
             const endpoint = getStringArg(args, "endpoint");
             const body = typeof args?.body === "string" ? args.body : undefined;
             const timeoutMs = getNumArg(args, 10_000, "timeoutMs", "timeout_ms");
-            return (await companionRequestTextWeb(device, method, endpoint, body, timeoutMs)) as T;
+            const response = await companionRequestBytesWeb(device, method, endpoint, body, timeoutMs);
+            return { status: response.status, body: new TextDecoder().decode(response.bodyBytes) } as T;
+        }
+        case "get_companion_frame_delta": {
+            const device = getStringArg(args, "device");
+            const delta = await companionRequestTextWeb(device, "GET", "/frame-delta", undefined, 1500)
+                .then((raw) => JSON.parse(raw) as Record<string, unknown>)
+                .catch(() => null);
+            return {
+                tti_ms: delta?.tti_ms ?? 0,
+                last_touch_timestamp: delta?.last_touch_timestamp ?? 0,
+                last_redraw_timestamp: delta?.last_redraw_timestamp ?? 0,
+                package_name: delta?.package_name ?? "",
+                source: delta ? (delta.source ?? "companion_hardware") : "desktop_clock",
+            } as T;
         }
         case "fetch_companion_info": {
             const device = getStringArg(args, "device");
@@ -1322,9 +1129,7 @@ export async function invokeWebCommand<T>(
 
         default: {
             if (DESKTOP_ONLY_COMMANDS.has(cmd)) {
-                throw new Error(
-                    `Command "${cmd}" requires Robot Runner Desktop (installable or portable) or a Local Bridge.`
-                );
+                throw desktopOnlyError(cmd);
             }
             throw new Error(`Command "${cmd}" is not available in Web Mode.`);
         }

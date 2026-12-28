@@ -27,9 +27,19 @@ const WEB_BROWSER_ONLY_COMMANDS = new Set([
     "save_portable_settings",
     "encrypt_secret",
     "decrypt_secret",
+    // Synced settings must not change which adb the computer runs
+    "update_custom_adb_path",
 ]);
 
-// Filesystem commands that stay in browser VFS only when targeting virtual "web-maps/*" paths
+const WEB_FOLDERS = ["web-maps", "web-reports"];
+const TEXT_FILE_COMMANDS = new Set(["save_file", "fs_write_text_file", "read_file", "fs_read_text_file"]);
+
+function isAbsolutePath(path: string): boolean {
+    // Environment variables (%USERPROFILE%, $HOME) are expanded by the Desktop backend
+    return /^([a-zA-Z]:[\\/]|[\\/]|~|%|\$)/.test(path);
+}
+
+// Filesystem commands that stay in the browser when targeting its own folders
 const WEB_VFS_COMMANDS = new Set([
     "fs_exists",
     "fs_mkdir",
@@ -38,13 +48,18 @@ const WEB_VFS_COMMANDS = new Set([
     "fs_remove_file",
     "fs_read_dir_names",
     "save_file",
+    "read_file",
+    "open_path",
 ]);
 
 function shouldStayBrowserLocal(cmd: string, args?: Record<string, unknown>): boolean {
     if (WEB_BROWSER_ONLY_COMMANDS.has(cmd)) return true;
     if (WEB_VFS_COMMANDS.has(cmd)) {
         const pathArg = typeof args?.path === "string" ? args.path : "";
-        return pathArg.startsWith("web-maps/") || pathArg === "web-maps";
+        if (WEB_FOLDERS.some((folder) => pathArg === folder || pathArg.startsWith(`${folder}/`))) return true;
+        // Text can be read from picked files and downloaded without a round trip. A relative path
+        // would also end up in whatever folder the Desktop app was started from.
+        return TEXT_FILE_COMMANDS.has(cmd) && !isAbsolutePath(pathArg);
     }
     return false;
 }

@@ -4,8 +4,8 @@ import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@/lib/transport';
 import { useSettings, AppSettings } from '@/lib/settings';
-import { open, save } from '@tauri-apps/plugin-dialog';
-import { readTextFile, writeTextFile, readFile } from '@tauri-apps/plugin-fs';
+import { open, save } from '@/lib/platform/dialog';
+import { readTextFile, writeTextFile, readFile } from '@/lib/platform/fs';
 import { tempDir, join } from '@tauri-apps/api/path';
 import { Button } from '@/components/atoms/Button';
 import {

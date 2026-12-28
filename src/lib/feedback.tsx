@@ -1,5 +1,6 @@
 import { toast } from 'sonner';
 import { sendNotification, isPermissionGranted, requestPermission } from '@tauri-apps/plugin-notification';
+import { isTauriRuntime } from '@/lib/transport';
 import i18next from 'i18next';
 import { ExpandableToast, ToastType } from '@/components/molecules/ExpandableToast';
 
@@ -55,6 +56,26 @@ export const feedback = {
 
     // Important System Feedback (Notifications)
     notify: async (titleKey: string, bodyKey: string, bodyArgs?: any) => {
+        const title = i18next.t(titleKey) as string;
+        const body = i18next.t(bodyKey, bodyArgs) as string;
+
+        if (!isTauriRuntime()) {
+            try {
+                if (typeof Notification !== 'undefined') {
+                    let perm = Notification.permission;
+                    if (perm === 'default') perm = await Notification.requestPermission();
+                    if (perm === 'granted') {
+                        new Notification(title, { body });
+                        return;
+                    }
+                }
+            } catch {
+                // Fallback silently to in-app toast
+            }
+            showCustomToast('info', `${title}${body ? ` — ${body}` : ''}`);
+            return;
+        }
+
         let permission = await isPermissionGranted();
         if (!permission) {
             const permissionRequested = await requestPermission();
@@ -62,10 +83,7 @@ export const feedback = {
         }
 
         if (permission) {
-            sendNotification({
-                title: i18next.t(titleKey) as string,
-                body: i18next.t(bodyKey, bodyArgs) as string
-            });
+            sendNotification({ title, body });
         }
     }
 };

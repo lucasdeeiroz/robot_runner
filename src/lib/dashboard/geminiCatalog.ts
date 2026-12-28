@@ -1,4 +1,4 @@
-import { fetch } from '@tauri-apps/plugin-http';
+import { fetch } from '@/lib/platform/http';
 import { getRemoteString } from '@/lib/remoteConfig';
 
 export type GeminiTaskTier = 'fast' | 'balanced' | 'deep';

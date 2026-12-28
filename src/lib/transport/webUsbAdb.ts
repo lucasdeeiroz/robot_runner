@@ -11,7 +11,19 @@ export interface WebUsbDeviceEntry {
 
 export interface WebUsbStreamHandle {
     stop: () => Promise<void>;
+    /** Resolves when the output ends, for any reason */
+    exited: Promise<void>;
 }
+
+export interface WebUsbShellResult {
+    stdout: string;
+    stderr: string;
+    /** null when the device's shell does not report exit codes */
+    exitCode: number | null;
+}
+
+const AUTH_TIMEOUT_MS = 45_000;
+const RECONNECT_WAIT_MS = 3_000;
 
 type ConnectionListener = () => void;
 
@@ -39,8 +51,21 @@ export function uint8ArrayToBase64(bytes: Uint8Array): string {
 class WebUsbAdbManager {
     private readonly devices = new Map<string, WebUsbDeviceEntry>();
     private readonly connecting = new Map<string, Promise<WebUsbDeviceEntry>>();
+    /** Devices the user released; they stay released until selected or plugged in again */
+    private readonly released = new Set<string>();
     private readonly listeners = new Set<ConnectionListener>();
     private credentialStore: AdbWebCredentialStore | null = null;
+
+    constructor() {
+        if (!this.isSupported()) return;
+        const usb = (navigator as Navigator & { usb: EventTarget }).usb;
+        usb.addEventListener("connect", (event) => {
+            const serial = (event as Event & { device?: { serialNumber?: string } }).device?.serialNumber;
+            if (serial) this.released.delete(serial);
+            // Subscribers reload the device list, which reconnects authorized devices
+            this.notify();
+        });
+    }
 
     isSupported(): boolean {
         return typeof window !== "undefined" && Boolean(AdbDaemonWebUsbDeviceManager.BROWSER);
@@ -96,24 +121,55 @@ class WebUsbAdbManager {
         const manager = this.getManager();
         const rawDevice = await manager.requestDevice();
         if (!rawDevice) return null;
+        this.released.delete(rawDevice.serial);
         return this.connectRawDevice(rawDevice);
     }
 
-    async reconnectAuthorizedDevices(): Promise<WebUsbDeviceEntry[]> {
-        if (!this.isSupported()) return [];
-        const manager = this.getManager();
-        const rawDevices = await manager.getDevices();
-        const results: WebUsbDeviceEntry[] = [];
+    /**
+     * Connects devices the user already authorized. Waits only briefly: a device showing the USB
+     * debugging prompt keeps connecting in the background and notifies subscribers when ready.
+     */
+    async reconnectAuthorizedDevices(): Promise<void> {
+        if (!this.isSupported()) return;
+        const rawDevices = await this.getManager().getDevices();
+        const attempts = rawDevices
+            .filter((rawDevice) => !this.released.has(rawDevice.serial))
+            .map((rawDevice) =>
+                this.connectRawDevice(rawDevice).catch((err: unknown) => {
+                    console.warn("[WebUSB ADB] Skipping device reconnect:", err);
+                })
+            );
+        await Promise.race([Promise.all(attempts), new Promise((resolve) => setTimeout(resolve, RECONNECT_WAIT_MS))]);
+    }
 
-        for (const rawDevice of rawDevices) {
-            try {
-                const entry = await this.connectRawDevice(rawDevice);
-                results.push(entry);
-            } catch (err) {
-                console.warn(`[WebUSB ADB] Skipping reconnect for ${rawDevice.serial}:`, err);
-            }
+    /** Makes released devices available again (used when the user restarts the ADB connection). */
+    clearReleased(): void {
+        this.released.clear();
+    }
+
+    private async authenticate(rawDevice: AdbDaemonWebUsbDevice): Promise<AdbDaemonTransport> {
+        const connection = await rawDevice.connect();
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const timeout = new Promise<never>((_, reject) => {
+            timer = setTimeout(
+                () => reject(new Error("The device did not authorize this browser. Accept the USB debugging prompt on its screen and try again.")),
+                AUTH_TIMEOUT_MS
+            );
+        });
+        const authentication = AdbDaemonTransport.authenticate({
+            serial: rawDevice.serial,
+            connection,
+            credentialStore: this.getCredentialStore(),
+        });
+        try {
+            return await Promise.race([authentication, timeout]);
+        } catch (err) {
+            authentication.catch(() => undefined);
+            await rawDevice.raw.close().catch(() => undefined);
+            throw err;
+        } finally {
+            clearTimeout(timer);
         }
-        return results;
     }
 
     private async connectRawDevice(rawDevice: AdbDaemonWebUsbDevice): Promise<WebUsbDeviceEntry> {
@@ -126,12 +182,7 @@ class WebUsbAdbManager {
 
         const connectPromise = (async () => {
             try {
-                const connection = await rawDevice.connect();
-                const transport = await AdbDaemonTransport.authenticate({
-                    serial,
-                    connection,
-                    credentialStore: this.getCredentialStore(),
-                });
+                const transport = await this.authenticate(rawDevice);
                 const adb = new Adb(transport);
                 const entry: WebUsbDeviceEntry = {
                     serial,
@@ -153,6 +204,7 @@ class WebUsbAdbManager {
             } catch (err) {
                 const message = err instanceof Error ? err.message : String(err);
                 if (
+                    err instanceof AdbDaemonWebUsbDevice.DeviceBusyError ||
                     message.includes("Unable to claim interface") ||
                     message.includes("claimed") ||
                     message.includes("Access denied")
@@ -175,6 +227,7 @@ class WebUsbAdbManager {
         const entry = this.devices.get(serial);
         if (!entry) return;
         this.devices.delete(serial);
+        this.released.add(serial);
         try {
             await entry.adb.close();
         } catch (err) {
@@ -201,14 +254,32 @@ class WebUsbAdbManager {
         return adb.createSocket(service);
     }
 
-    async shellText(serial: string, command: string): Promise<string> {
+    async shell(serial: string, command: string): Promise<WebUsbShellResult> {
         const adb = this.requireAdb(serial);
         const shellProtocol = adb.subprocess.shellProtocol;
         if (shellProtocol) {
-            const result = await shellProtocol.spawnWaitText(command);
-            return result.stdout || result.stderr;
+            return await shellProtocol.spawnWaitText(command);
         }
-        return await adb.subprocess.noneProtocol.spawnWaitText(command);
+        return { stdout: await adb.subprocess.noneProtocol.spawnWaitText(command), stderr: "", exitCode: null };
+    }
+
+    /** Output of a command whose failure is not an error (probes and best-effort reads). */
+    async shellText(serial: string, command: string): Promise<string> {
+        const result = await this.shell(serial, command);
+        return result.stdout || result.stderr;
+    }
+
+    /**
+     * Output of a command that must succeed. Throws the device's own message otherwise.
+     * `failurePattern` covers tools such as `pm` and `am`, which report some failures only as text.
+     */
+    async shellChecked(serial: string, command: string, failurePattern?: RegExp): Promise<string> {
+        const result = await this.shell(serial, command);
+        const output = `${result.stdout}\n${result.stderr}`.trim();
+        if ((result.exitCode ?? 0) !== 0 || failurePattern?.test(output)) {
+            throw new Error(result.stderr.trim() || output || `Command failed with exit code ${result.exitCode}.`);
+        }
+        return result.stdout.trim();
     }
 
     async shellBytes(serial: string, command: string): Promise<Uint8Array> {
@@ -237,6 +308,8 @@ class WebUsbAdbManager {
         if (shellProtocol) {
             const proc = await shellProtocol.spawn(command);
             readable = proc.stdout as unknown as ReadableStream<Uint8Array>;
+            // An unread stderr fills the socket window and stalls the whole command
+            void (proc.stderr as unknown as ReadableStream<Uint8Array>).pipeTo(new WritableStream()).catch(() => undefined);
             killFn = async () => {
                 await proc.kill();
             };
@@ -251,7 +324,7 @@ class WebUsbAdbManager {
         const reader = readable.getReader();
         const decoder = new TextDecoder("utf-8");
 
-        void (async () => {
+        const exited = (async () => {
             let pending = "";
             try {
                 while (!stopped) {
@@ -267,6 +340,7 @@ class WebUsbAdbManager {
                         }
                     }
                 }
+                pending += decoder.decode();
                 if (!stopped && pending.length > 0) {
                     onLine(pending);
                 }
@@ -285,6 +359,7 @@ class WebUsbAdbManager {
         })();
 
         return {
+            exited,
             stop: async () => {
                 if (stopped) return;
                 stopped = true;
@@ -303,16 +378,20 @@ class WebUsbAdbManager {
     }
 
     async captureScreenshotBase64(serial: string): Promise<string> {
+        return uint8ArrayToBase64(await this.captureScreenshotBytes(serial));
+    }
+
+    async captureScreenshotBytes(serial: string): Promise<Uint8Array> {
         const bytes = await this.shellBytes(serial, "screencap -p");
         // Verify PNG signature (89 50 4E 47)
         if (bytes.length > 100 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
-            return uint8ArrayToBase64(bytes);
+            return bytes;
         }
         // Fallback via base64 pipe for devices where raw binary shell is corrupted
         const b64Raw = await this.shellText(serial, "screencap -p | base64");
         const clean = b64Raw.replace(/\s+/g, "");
         if (clean.length > 100) {
-            return clean;
+            return Uint8Array.from(atob(clean), (char) => char.charCodeAt(0));
         }
         throw new Error("WebUSB screencap returned invalid PNG data.");
     }
@@ -321,6 +400,7 @@ class WebUsbAdbManager {
         serial: string,
         file: File,
         options?: {
+            reinstall?: boolean;
             downgrade?: boolean;
             grantPermissions?: boolean;
             allowTest?: boolean;
@@ -333,36 +413,31 @@ class WebUsbAdbManager {
         const sync = await adb.sync();
 
         try {
-            const buffer = new Uint8Array(await file.arrayBuffer());
-            const stream = new ReadableStream<Uint8Array>({
-                start(controller) {
-                    controller.enqueue(buffer);
-                    controller.close();
-                },
-            });
-
             await sync.write({
                 filename: remotePath,
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                file: stream as any,
+                file: file.stream() as any,
             });
+        } catch (err) {
+            await this.shellText(serial, `rm -f "${remotePath}"`).catch(() => undefined);
+            throw err;
         } finally {
             await sync.dispose();
         }
 
-        const flags: string[] = ["-r"];
+        const flags: string[] = [];
+        if (options?.reinstall !== false) flags.push("-r");
         if (options?.downgrade) flags.push("-d");
         if (options?.grantPermissions) flags.push("-g");
         if (options?.allowTest) flags.push("-t");
         if (options?.installSdcard) flags.push("-s");
 
         try {
-            const result = await this.shellText(serial, `pm install ${flags.join(" ")} "${remotePath}"`);
-            const trimmed = result.trim();
-            if (trimmed.includes("Failure")) {
-                throw new Error(trimmed);
+            const { stdout, stderr } = await this.shell(serial, `pm install ${flags.join(" ")} "${remotePath}"`);
+            if (!/^Success\b/m.test(stdout)) {
+                throw new Error(stderr.trim() || stdout.trim() || "The device did not confirm the installation.");
             }
-            return trimmed;
+            return stdout.trim();
         } finally {
             await this.shellText(serial, `rm -f "${remotePath}"`).catch(() => undefined);
         }

@@ -639,7 +639,7 @@ export function HistorySubTab({ onNavigate }: HistorySubTabProps) {
                                 <div className="flex flex-wrap justify-center gap-3">
                                     <Button
                                         onClick={async () => {
-                                            const { open } = await import("@tauri-apps/plugin-dialog");
+                                            const { open } = await import("@/lib/platform/dialog");
                                             const selected = await open({
                                                 directory: true,
                                                 multiple: false,

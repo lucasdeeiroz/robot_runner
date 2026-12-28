@@ -1,4 +1,4 @@
-import { fetch } from '@tauri-apps/plugin-http';
+import { fetch } from '@/lib/platform/http';
 
 export interface TestLinkConfig {
     url: string; // Endpoint like http://localhost/testlink/lib/api/xmlrpc/v1/xmlrpc.php

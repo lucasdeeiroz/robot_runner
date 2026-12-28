@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef } from "react";
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
-import { open } from "@tauri-apps/plugin-dialog";
+import { open } from "@/lib/platform/dialog";
 import { Play, Square, Eraser, AlignLeft, FolderSearch, Settings } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { invoke, listen, type UnlistenFn } from "@/lib/transport";
+import { invoke, isTauriRuntime, listen, type UnlistenFn } from "@/lib/transport";
 
 import { useSettings } from "@/lib/settings";
 import { feedback } from "@/lib/feedback";
@@ -143,7 +143,7 @@ export function DmesgSubTab({ selectedDevice, isTestRunning = false, allowAction
     const startDmesg = async () => {
         let activePath = settings.paths.logcat; // We reuse the logcat path settings to save dmesg files
 
-        if (!activePath) {
+        if (!activePath && isTauriRuntime()) {
             const selected = await open({
                 directory: true,
                 multiple: false,

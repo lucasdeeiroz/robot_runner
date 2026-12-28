@@ -826,6 +826,14 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         return () => window.removeEventListener('storage', handleStorage);
     }, []);
 
+    // Re-evaluate host tool availability whenever Local Bridge connects or disconnects in Web Mode
+    useEffect(() => {
+        if (isTauriRuntime() || !hasHydrated) return;
+        return localBridge.subscribe(() => {
+            void checkSystemVersions(undefined, undefined, true);
+        });
+    }, [hasHydrated]);
+
     const updateSetting = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
         setStoreData((currentStoreData) => {
             const activeId = currentStoreData.activeProfileId;
