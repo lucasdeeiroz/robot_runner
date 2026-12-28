@@ -4,7 +4,7 @@
     <shortcut
         android:shortcutId="shortcut_hardware_checkup"
         android:enabled="true"
-        android:icon="@drawable/ic_launcher_chromakey"
+        android:icon="@mipmap/ic_launcher"
         android:shortcutShortLabel="@string/shortcut_hw_short"
         android:shortcutLongLabel="@string/shortcut_hw_long">
         <intent
@@ -18,7 +18,7 @@
     <shortcut
         android:shortcutId="shortcut_p2p_bridge"
         android:enabled="true"
-        android:icon="@drawable/ic_launcher_chromakey"
+        android:icon="@mipmap/ic_launcher"
         android:shortcutShortLabel="@string/shortcut_p2p_short"
         android:shortcutLongLabel="@string/shortcut_p2p_long">
         <intent
