@@ -1,13 +1,26 @@
 # 🤖 Robot Runner
 
-**El Centro de Comando Profesional para Automatización en Android.**
+**El Centro de Comando Profesional para Automatización en Android — disponible en Escritorio, Web y Android Companion.**
 
-Robot Runner es un ecosistema de escritorio de alto rendimiento diseñado para acortar la brecha entre la exploración manual y la automatización profesional.
+> 🌐 **Úsalo al instante en tu navegador (sin instalación):** **[Abrir Robot Runner Web](https://lucasdeeiroz.github.io/robot_runner/)**  
+> 💻 **Experiencia nativa completa:** **[Descargar Escritorio y Companion APK](https://github.com/lucasdeeiroz/robot_runner/releases/latest)**
+
+Robot Runner es un ecosistema multiplataforma de QA de alto rendimiento diseñado para acortar la brecha entre la exploración manual y la automatización profesional.
 
 ---
 Lea este README en otros idiomas:
 - [English](README.md)
 - [Português](README.pt-BR.md)
+---
+
+## 🌐 Robot Runner Web (Sin Instalación + Local Bridge)
+
+Accede a Robot Runner directamente desde tu navegador en **[https://lucasdeeiroz.github.io/robot_runner/](https://lucasdeeiroz.github.io/robot_runner/)** — sin instalar nada — con una capa de transporte híbrida en 3 niveles:
+
+*   **WebUSB ADB Directo (Sin Instalación)**: Conecta dispositivos Android físicos directamente desde Chrome, Edge o Brave por HTTPS. Incluye túnel directo al Companion sobre WebUSB, Inspector de UI, Logcat, Dmesg, Rendimiento, Checkup, Cronómetro, Shell, instalación/extracción de APKs, grabación de pantalla y **Espejado Web integrado**.
+*   **UI Responsiva Móvil y Perfiles en la Nube**: Adaptada a escritorio y teléfonos, con inicio de sesión con Google (Firebase) para sincronizar perfiles.
+*   **Local Bridge Opcional (`Bridge Web`)**: Empareja Robot Runner Web con una instancia local de Robot Runner Desktop (`127.0.0.1:17890`, token Bearer de 256 bits) mediante el botón **Bridge Web** o el parámetro `--bridge` para lograr paridad completa: emuladores Android, ADB Wi-Fi, `scrcpy` nativo, ejecución de pruebas (Robot/Appium/Maestro/Cypress/Selenium), Git y explorador de archivos local sin detener ADB.
+
 ---
 
 ## 🌟 La Ventaja QA: ¿Por qué Robot Runner?

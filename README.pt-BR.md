@@ -1,13 +1,26 @@
 # 🤖 Robot Runner
 
-**O Centro de Comando Profissional para Automação Android.**
+**O Centro de Comando Profissional para Automação Android — disponível no Desktop, na Web e no Android Companion.**
 
-O Robot Runner é um ecossistema desktop de alto desempenho projetado para preencher a lacuna entre a exploração manual e a automação profissional. Desenvolvido para **Analistas de Qualidade (QA)**, **SDETs** e **Arquitetos de Sistema**.
+> 🌐 **Use agora direto no navegador (sem instalação):** **[Abrir Robot Runner Web](https://lucasdeeiroz.github.io/robot_runner/)**  
+> 💻 **Experiência nativa completa:** **[Baixar Desktop e Companion APK](https://github.com/lucasdeeiroz/robot_runner/releases/latest)**
+
+O Robot Runner é um ecossistema multiplataforma de QA de alto desempenho projetado para preencher a lacuna entre a exploração manual e a automação profissional. Desenvolvido para **Analistas de Qualidade (QA)**, **SDETs** e **Arquitetos de Sistema**.
 
 ---
 Leia este README em outros idiomas:
 - [English](README.md)
 - [Español](README.es.md)
+---
+
+## 🌐 Robot Runner Web (Sem Instalação + Local Bridge)
+
+Acesse o Robot Runner direto pelo navegador em **[https://lucasdeeiroz.github.io/robot_runner/](https://lucasdeeiroz.github.io/robot_runner/)** — sem precisar instalar nada — com arquitetura de transporte híbrida em 3 níveis:
+
+*   **WebUSB ADB Direto (Zero Install)**: Conecte dispositivos Android físicos diretamente pelo Chrome, Edge ou Brave via HTTPS. Inclui túnel direto para o Companion sobre WebUSB, Inspetor de UI, Logcat, Dmesg, Performance, Checkup, Cronômetro, Shell, instalação/extração de APKs, gravação de tela e **Espelhamento Web embutido**.
+*   **UI Responsiva para Mobile e Perfis na Nuvem**: Interface adaptada para desktop e celulares, com login Google (Firebase) para sincronização de perfis.
+*   **Local Bridge Opcional (`Bridge Web`)**: Conecte o Robot Runner Web a uma instância local do Robot Runner Desktop (`127.0.0.1:17890`, autenticado por token Bearer 256-bit) pelo botão **Bridge Web** ou flag `--bridge` para paridade total — liberando emuladores Android, ADB Wi-Fi, `scrcpy` nativo, execução de testes (Robot/Appium/Maestro/Cypress/Selenium), Git e explorador de arquivos local sem parar o ADB.
+
 ---
 
 ## 🌟 A Vantagem de QA: Por que o Robot Runner?

@@ -1,7 +1,8 @@
 
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Smartphone, RefreshCw, History, Activity, Zap, Wifi, Usb, Globe, Link2 } from 'lucide-react';
+import { Smartphone, RefreshCw, History, Activity, Zap, Wifi, Usb, Globe, Link2, ExternalLink } from 'lucide-react';
+import { openUrl } from '@tauri-apps/plugin-opener';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useDevices } from '@/lib/deviceStore';
 import { DeviceCard } from '@/components/molecules/DeviceCard';
@@ -23,7 +24,7 @@ import pkg from '../../../../package.json';
 import { Alert } from '@/components/atoms/Alert';
 import { Modal } from '@/components/organisms/Modal';
 import { ConnectSubTab } from '@/components/tabs/home/ConnectSubTab';
-import { LocalBridgeModal, type DesktopBridgeStatus } from '@/components/organisms/LocalBridgeModal';
+import { LocalBridgeModal, ROBOT_RUNNER_WEB_URL, type DesktopBridgeStatus } from '@/components/organisms/LocalBridgeModal';
 import { openEmbeddedMirror } from '@/components/organisms/WebMirrorModal';
 
 interface HomeSubTabProps {
@@ -381,6 +382,21 @@ export function HomeSubTab({ onNavigate }: HomeSubTabProps) {
                         </div>
 
                         <div className="w-full sm:w-auto sm:ml-auto flex flex-wrap items-center gap-2">
+                            {isTauriRuntime() && (
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => void openUrl(ROBOT_RUNNER_WEB_URL)}
+                                    title={t('home.bridge.open_web_tooltip', 'Open Robot Runner Web in your browser')}
+                                    className="h-9 px-3 rounded-xl gap-2 text-primary/90 hover:bg-primary/10 transition-all"
+                                    leftIcon={<Globe size={14} />}
+                                    rightIcon={<ExternalLink size={12} className="opacity-70" />}
+                                >
+                                    <span className="text-xs font-semibold">
+                                        {t('home.bridge.web_edition_btn', 'Web Edition')}
+                                    </span>
+                                </Button>
+                            )}
                             <Button
                                 variant="ghost"
                                 size="sm"
