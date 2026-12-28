@@ -21,8 +21,8 @@ Inicia sesión con Google para usar los mismos perfiles en **Desktop** y **Web**
 2. Abre **Configuración > Perfiles** y revisa la tarjeta **Sincronización de la cuenta**. Los cambios se envían automáticamente tras unos segundos.
 3. Usa el interruptor de la tarjeta para desactivar la sincronización solo en ese dispositivo.
 
-- **Qué se sincroniza:** perfiles, sus configuraciones, comandos ADB guardados, configuración de exploración y filtros de Checkup. El perfil activo se elige en cada dispositivo.
-- **Qué permanece en el dispositivo:** claves de API, tokens, URLs y encabezados de webhooks, rutas de carpetas, logos y zoom. Completa estos campos una vez por dispositivo.
+- **Qué se sincroniza:** perfiles, sus configuraciones y logos (hasta unos 220 KB por imagen), comandos ADB guardados, configuración de exploración y filtros de Checkup. El perfil activo se elige en cada dispositivo.
+- **Qué permanece en el dispositivo:** claves de API, tokens, URLs y encabezados de webhooks, rutas de carpetas y zoom. Completa estos campos una vez por dispositivo.
 - **No pongas contraseñas en argumentos de herramientas ni en comandos guardados**, porque esos campos se sincronizan.
-- **Primera sincronización:** si un perfil ya estaba personalizado en ambos lados, se conserva la versión de la cuenta y la local pasa a ser una copia terminada en **(local)**.
+- **Primera sincronización:** si un perfil ya estaba personalizado en ambos lados (más allá de idioma, apariencia y modo de uso), se conserva la versión de la cuenta y la local pasa a ser una copia terminada en **(local)**.
 - **Cambio de cuenta:** la sincronización se pausa hasta que elijas **Agregarlos a esta cuenta** o **Usar los datos de esta cuenta**.
