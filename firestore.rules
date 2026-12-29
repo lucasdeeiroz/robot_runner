@@ -33,7 +33,8 @@ rules_version = '2';
 //    Access: owner read/create/update; delete denied.
 //
 // 3. Collection: /users/{userId}/history/{runDocId}
-//    Document ID: 'run_<encodedKey>' (4..500 chars, starts with 'run_')
+//    Document ID: 'run_<encodedKey>' (4..500 chars, starts with 'run_'), or a Firestore
+//                 auto-ID (exactly 20 chars, [A-Za-z0-9]) written by app versions up to v3.3.0
 //    Fields:
 //      - runId: string | null (required, max 200 chars; immutable on update)
 //      - logsPath: string (required, 1..256 chars) - profile name/ID used for query filtering
@@ -207,9 +208,14 @@ service cloud.firestore {
 
     function isValidHistoryDocId(runDocId) {
       return runDocId is string &&
-        runDocId.size() >= 4 &&
-        runDocId.size() <= 500 &&
-        runDocId[0:4] == 'run_';
+        (
+          (
+            runDocId.size() >= 4 &&
+            runDocId.size() <= 500 &&
+            runDocId[0:4] == 'run_'
+          ) ||
+          runDocId.matches('^[A-Za-z0-9]{20}$')
+        );
     }
 
     function isValidHistoryDoc(data) {
