@@ -85,7 +85,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Daemon daemon for Robot Runner desktop pairing and hardware diagnostics." />
+                android:value="Local HTTP daemon for Robot Runner desktop pairing and hardware diagnostics." />
         </service>
 
         <!-- Exported so `adb shell am broadcast` works, but guarded by DUMP: the adb shell UID
@@ -145,7 +145,11 @@
             android:name=".overlay.StopwatchOverlayService"
             android:enabled="true"
             android:exported="false"
-            android:foregroundServiceType="specialUse" />
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Floating stopwatch overlay for manual QA test timing sessions." />
+        </service>
 
         <!-- Inspector Overlay Service -->
         <service

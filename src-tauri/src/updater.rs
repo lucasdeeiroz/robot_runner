@@ -109,6 +109,19 @@ async fn verify_asset_checksum(temp_path: &Path, asset_name: &str, checksums_url
     Ok(())
 }
 
+/// Rejects characters that can escape a double-quoted argument in a Windows `.bat` script.
+/// `&`, `|`, `<`, `>`, `^` and `!` are literal inside quotes (delayed expansion is disabled).
+fn validate_batch_safe_path(path: &Path) -> AppResult<String> {
+    let s = path.to_string_lossy().to_string();
+    const FORBIDDEN: &[char] = &['"', '%'];
+    if s.is_empty() || s.chars().any(|c| c.is_control() || FORBIDDEN.contains(&c)) {
+        return Err(AppError::FileSystemError(
+            "Refusing to generate updater batch script for path containing unsafe characters".to_string(),
+        ));
+    }
+    Ok(s)
+}
+
 #[command]
 pub async fn apply_portable_update(
     app: AppHandle,
@@ -144,6 +157,11 @@ pub async fn apply_portable_update(
 
     #[cfg(target_os = "windows")]
     {
+        // Validate every path the script may use before touching the installed executable.
+        for path in [&primary_target_path, &fallback_target_path, &old_exe_path] {
+            validate_batch_safe_path(path)?;
+        }
+
         let mut final_launch_path: Option<PathBuf> = None;
         let mut old_to_delete: Option<PathBuf> = None;
 
@@ -169,23 +187,32 @@ pub async fn apply_portable_update(
         let _ = fs::remove_file(temp_path);
 
         if let Some(target_path) = final_launch_path {
-            // To prevent CMD double-quote and backslash escaping issues ("\"), create a temporary batch file in tempDir
-            let temp_dir = std::env::temp_dir();
-            let bat_path = temp_dir.join(format!("robot_runner_updater_{}.bat", rand::random::<u32>()));
-
+            use std::io::Write;
+            let safe_target = validate_batch_safe_path(&target_path)?;
             let old_del_cmd = if let Some(ref old_p) = old_to_delete {
-                format!("if exist \"{}\" del /f /q \"{}\"\r\n", old_p.to_string_lossy(), old_p.to_string_lossy())
+                let safe_old = validate_batch_safe_path(old_p)?;
+                format!("if exist \"{}\" del /f /q \"{}\"\r\n", safe_old, safe_old)
             } else {
                 String::new()
             };
 
+            let temp_dir = std::env::temp_dir();
+            let suffix: u64 = rand::random();
+            let bat_path = temp_dir.join(format!("robot_runner_updater_{:016x}.bat", suffix));
+
             let bat_content = format!(
-                "@echo off\r\ntimeout /t 1 /nobreak >NUL\r\n{}start \"\" \"{}\"\r\n(goto) 2>nul & del \"%~f0\"\r\n",
+                "@echo off\r\nsetlocal DisableDelayedExpansion\r\ntimeout /t 1 /nobreak >NUL\r\n{}start \"\" \"{}\"\r\n(goto) 2>nul & del \"%~f0\"\r\n",
                 old_del_cmd,
-                target_path.to_string_lossy()
+                safe_target
             );
 
-            fs::write(&bat_path, bat_content)
+            let mut bat_file = fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&bat_path)
+                .map_err(|e| AppError::FileSystemError(format!("Failed to create updater script: {}", e)))?;
+            bat_file
+                .write_all(bat_content.as_bytes())
                 .map_err(|e| AppError::FileSystemError(format!("Failed to write updater script: {}", e)))?;
 
             use std::os::windows::process::CommandExt;
@@ -252,4 +279,24 @@ pub async fn apply_portable_update(
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validates_release_asset_names() {
+        assert!(validate_asset_name("Robot.Runner_3.3.0_x64.exe").is_ok());
+        assert!(validate_asset_name("../Robot.Runner_3.3.0.exe").is_err());
+        assert!(validate_asset_name("other.exe").is_err());
+    }
+
+    #[test]
+    fn rejects_unsafe_batch_metacharacters() {
+        assert!(validate_batch_safe_path(Path::new(r"C:\Users\tester\Robot Runner\app.exe")).is_ok());
+        assert!(validate_batch_safe_path(Path::new(r"C:\Tools & Apps\app.exe")).is_ok());
+        assert!(validate_batch_safe_path(Path::new(r"C:\Users\%TEMP%\app.exe")).is_err());
+        assert!(validate_batch_safe_path(Path::new("C:\\Users\\a\"b\\app.exe")).is_err());
+    }
 }

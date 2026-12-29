@@ -1,12 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { Layout } from "./components/templates/Layout";
 import { RunPage } from "./pages/RunPage";
 import { TestsPage } from "./pages/TestsPage";
-import { SettingsPage } from "./pages/SettingsPage";
-import { AboutPage } from "./pages/AboutPage";
 import { DashboardPage } from "./pages/DashboardPage";
-import { HomePage } from "./pages/HomePage";
 import { TestSessionProvider } from "./lib/testSessionStore";
 import { Toaster } from "sonner";
 import "sonner/dist/styles.css";
@@ -26,9 +23,13 @@ import { DeviceProvider } from "./lib/deviceStore";
 import { SelectionProvider } from "./lib/selectionStore";
 import { ExpressiveLoading } from "./components/atoms/ExpressiveLoading";
 import { useAuth } from "./lib/authStore";
-import { LoginPage } from "./pages/LoginPage";
 import { RemoteConfigProvider } from "./lib/RemoteConfigProvider";
 import { Button } from "./components/atoms/Button";
+
+const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
+const AboutPage = lazy(() => import("./pages/AboutPage").then((m) => ({ default: m.AboutPage })));
+const HomePage = lazy(() => import("./pages/HomePage").then((m) => ({ default: m.HomePage })));
+const LoginPage = lazy(() => import("./pages/LoginPage").then((m) => ({ default: m.LoginPage })));
 
 function App() {
   return (
@@ -293,7 +294,15 @@ function AppContent() {
   if (!user && !skippedLogin) {
     return (
       <>
-        <LoginPage />
+        <Suspense
+          fallback={
+            <div className="w-screen h-screen flex items-center justify-center bg-surface text-primary">
+              <ExpressiveLoading variant="circular" size="lg" />
+            </div>
+          }
+        >
+          <LoginPage />
+        </Suspense>
         {toaster}
       </>
     );
@@ -378,9 +387,17 @@ function AppContent() {
                     exit={{ opacity: 0, scale: 0.98 }}
                     transition={{ type: "spring", stiffness: 300, damping: 30 }}
                   >
-                    {activePage === 'settings' && <SettingsPage />}
-                    {activePage === 'about' && <AboutPage />}
-                    {activePage === 'home' && <HomePage onNavigate={setActivePage} />}
+                    <Suspense
+                      fallback={
+                        <div className="w-full py-20 flex items-center justify-center text-primary">
+                          <ExpressiveLoading variant="circular" size="md" />
+                        </div>
+                      }
+                    >
+                      {activePage === 'settings' && <SettingsPage />}
+                      {activePage === 'about' && <AboutPage />}
+                      {activePage === 'home' && <HomePage onNavigate={setActivePage} />}
+                    </Suspense>
 
                     {/* Placeholder for other pages */}
                     {activePage !== 'settings' && activePage !== 'about' && activePage !== 'home' && (

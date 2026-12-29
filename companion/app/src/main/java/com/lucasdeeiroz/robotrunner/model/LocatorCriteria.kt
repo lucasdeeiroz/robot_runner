@@ -25,6 +25,25 @@ data class LocatorCriteria(
     val instance: Int = 0,
     val isOrMatch: Boolean = false
 ) {
+    /** True when a node satisfies a loose (OR) criteria by equality instead of by substring. */
+    fun isExactMatch(nodeResId: String?, nodeText: String?, nodeDesc: String?): Boolean {
+        fun same(expected: String?, actual: String?) =
+            !expected.isNullOrBlank() && expected.trim().equals(actual?.trim(), ignoreCase = true)
+
+        return same(resourceId, nodeResId) ||
+            same(textMatch, nodeText) || same(textMatch, nodeDesc) ||
+            same(contentDescMatch, nodeDesc) || same(contentDescMatch, nodeText)
+    }
+
+    /**
+     * Picks the target among [candidates] (in tree order). Loose criteria match substrings, so an
+     * exact match wins over an earlier node that merely contains the searched text.
+     */
+    fun <T> select(candidates: List<T>, isExact: (T) -> Boolean): T? {
+        if (isOrMatch) candidates.firstOrNull(isExact)?.let { return it }
+        return candidates.getOrNull(instance) ?: candidates.firstOrNull()
+    }
+
     fun matches(node: AccessibilityNodeInfo): Boolean {
         val nodeResId = node.viewIdResourceName ?: ""
         val nodeText = node.text?.toString() ?: ""

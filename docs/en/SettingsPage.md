@@ -27,3 +27,10 @@ Sign in with Google to use the same profiles on **Desktop** and **Web**.
 - **Saved ADB commands** from all devices are combined into one list.
 - **First sync:** if a profile was already customized on both sides (beyond language, appearance and usage mode), the account version is kept and the local one becomes a copy ending in **(local)**.
 - **Switching accounts:** sync pauses until you choose **Add them to this account** or **Use this account's data**.
+
+### Security Limits
+
+- **Telemetry webhook:** use a public **HTTPS** address. HTTP addresses, `localhost`, private IPs and `.local` or `.internal` names are refused and the event is not sent.
+- **Paths:** use folders on a local disk or a mapped drive (e.g. `Z:\`). Network paths such as `\\server\folder` are not accepted.
+- **Custom ADB:** point to the `adb` file (`adb.exe` on Windows) or to the folder that contains it. Other executables are refused.
+- **File size:** reading is limited to 32 MB for text and 64 MB for images.

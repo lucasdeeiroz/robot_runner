@@ -2,7 +2,6 @@
 macro_rules! generate_robot_runner_handler {
     () => {
         tauri::generate_handler![
-            crate::greet,
             crate::adb::shell::get_adb_version,
             crate::adb::shell::update_custom_adb_path,
             crate::adb::shell::run_adb_command,

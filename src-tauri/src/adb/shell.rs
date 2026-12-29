@@ -1,12 +1,18 @@
-use crate::cmd_utils::{new_tokio_command, get_adb_program, format_adb_error};
+use crate::cmd_utils::{
+    format_adb_error, get_adb_program, new_tokio_command, validate_custom_adb_path,
+    validate_device_serial,
+};
 use crate::errors::{AppError, AppResult};
+use once_cell::sync::Lazy;
 use std::collections::HashMap;
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
-use tauri::{command, AppHandle, Emitter, State, Manager};
+use tauri::{command, AppHandle, Emitter, Manager, State};
 use tokio::io::{AsyncBufReadExt, BufReader as TokioBufReader};
 use tokio::process::Child;
 use crate::adb::AdbState;
+
+static ADB_RESTART_LOCK: Lazy<tokio::sync::Mutex<()>> = Lazy::new(|| tokio::sync::Mutex::new(()));
 
 pub struct ShellState {
     pub running_commands: Arc<Mutex<HashMap<String, Child>>>,
@@ -22,13 +28,17 @@ impl Default for ShellState {
 
 #[command]
 pub async fn update_custom_adb_path(app: AppHandle, path: String) -> AppResult<()> {
-    let state = app.state::<AdbState>();
-    let mut custom_path = state.custom_path.lock().map_err(|e| AppError::StringError(e.to_string()))?;
-    if path.trim().is_empty() {
-        *custom_path = None;
+    let validated = if path.trim().is_empty() {
+        None
     } else {
-        *custom_path = Some(path);
-    }
+        Some(validate_custom_adb_path(&path)?)
+    };
+    let state = app.state::<AdbState>();
+    let mut custom_path = state
+        .custom_path
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    *custom_path = validated;
     Ok(())
 }
 
@@ -48,6 +58,9 @@ pub async fn execute_adb_with_recovery(
     device: Option<&str>,
     args: Vec<String>,
 ) -> AppResult<std::process::Output> {
+    if let Some(d) = device {
+        validate_device_serial(d)?;
+    }
     let program = get_adb_program(app);
     let mut cmd = new_tokio_command(&program);
     if let Some(d) = device {
@@ -101,6 +114,7 @@ pub async fn start_adb_command(
     device: String,
     command: String,
 ) -> AppResult<()> {
+    validate_device_serial(&device)?;
     let args: Vec<&str> = command.split_whitespace().collect();
 
     let program = get_adb_program(&app);
@@ -154,6 +168,7 @@ pub async fn stop_adb_command(state: State<'_, ShellState>, id: String) -> AppRe
 }
 
 async fn restart_adb_server_internal(app: &AppHandle) -> AppResult<String> {
+    let _restart_guard = ADB_RESTART_LOCK.lock().await;
     let program = get_adb_program(app);
     
     let mut kill_cmd = new_tokio_command(&program);
@@ -342,6 +357,7 @@ async fn run_adb_shell_args_internal(
     device: &str,
     command_args: Vec<String>,
 ) -> AppResult<String> {
+    validate_device_serial(device)?;
     let program = get_adb_program(app);
     let mut cmd = new_tokio_command(&program);
     cmd.arg("-s").arg(device).arg("shell").args(command_args);

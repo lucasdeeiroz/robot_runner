@@ -63,12 +63,13 @@ fun CommandsSubTab() {
             val res = LocalShellRunner.runCommand(cmd)
             lastResult = res
             if (res.stdout.isNotEmpty()) {
-                consoleLogs += "${res.stdout}\n"
+                consoleLogs += "${LocalShellRunner.trimConsole(res.stdout)}\n"
             }
             if (res.stderr.isNotEmpty()) {
-                consoleLogs += "[STDERR]\n${res.stderr}\n"
+                consoleLogs += "[STDERR]\n${LocalShellRunner.trimConsole(res.stderr)}\n"
             }
             consoleLogs += "[Exit code: ${res.exitCode} | ${res.executionTimeMs}ms]\n"
+            consoleLogs = LocalShellRunner.trimConsole(consoleLogs)
             isRunning = false
         }
     }

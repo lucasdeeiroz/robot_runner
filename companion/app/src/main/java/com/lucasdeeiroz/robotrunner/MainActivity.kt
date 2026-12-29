@@ -29,6 +29,11 @@ import java.util.Collections
 
 class MainActivity : ComponentActivity() {
 
+    companion object {
+        @Volatile
+        private var crashHandlerInstalled = false
+    }
+
     private var companionService: CompanionServerService? = null
     private var isBound by mutableStateOf(false)
     private var isServerRunning by mutableStateOf(false)
@@ -68,9 +73,15 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         CompanionSettingsStore.init(this)
 
-        // Log uncaught exceptions
-        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            Log.e("CompanionCrash", "Uncaught exception on thread ${thread.name}", throwable)
+        // Log uncaught exceptions while delegating to the system default handler so fatal crashes
+        // are not silently swallowed into an ANR/freeze.
+        if (!crashHandlerInstalled) {
+            crashHandlerInstalled = true
+            val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+                Log.e("CompanionCrash", "Uncaught exception on thread ${thread.name}", throwable)
+                previousHandler?.uncaughtException(thread, throwable)
+            }
         }
 
         // Bind to CompanionServerService safely without starting the HTTP server automatically
