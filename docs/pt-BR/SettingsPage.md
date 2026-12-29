@@ -27,3 +27,10 @@ Entre com o Google para usar os mesmos perfis no **Desktop** e na **Web**.
 - **Comandos ADB salvos** de todos os dispositivos são reunidos em uma só lista.
 - **Primeira sincronização:** se um perfil já estava personalizado dos dois lados (além de idioma, aparência e modo de uso), a versão da conta é mantida e a local vira uma cópia terminada em **(local)**.
 - **Troca de conta:** a sincronização pausa até você escolher **Adicionar a esta conta** ou **Usar os dados desta conta**.
+
+### Limites de Segurança
+
+- **Webhook de Telemetria:** use um endereço **HTTPS** público. Endereços HTTP, `localhost`, IPs privados e nomes `.local` ou `.internal` são recusados e o evento não é enviado.
+- **Caminhos:** use pastas em um disco local ou em uma unidade mapeada (ex: `Z:\`). Caminhos de rede como `\\servidor\pasta` não são aceitos.
+- **ADB personalizado:** aponte para o arquivo `adb` (`adb.exe` no Windows) ou para a pasta que o contém. Outros executáveis são recusados.
+- **Tamanho de arquivos:** a leitura vai até 32 MB para textos e 64 MB para imagens.

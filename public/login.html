@@ -81,8 +81,9 @@
 
     <script>
         const params = new URLSearchParams(window.location.search);
-        const port = params.get('port');
-        const apiKey = params.get('apiKey');
+        const portRaw = params.get('port') || '';
+        const state = params.get('state') || '';
+        const apiKey = params.get('apiKey') || '';
         const projectID = window.location.hostname.split('.')[0];
 
         const loginBtn = document.getElementById('loginBtn');
@@ -90,11 +91,16 @@
         const statusText = document.getElementById('status');
         const subText = document.getElementById('sub');
 
-        if (!port || !apiKey) {
+        const isValidPort = /^\d{4,5}$/.test(portRaw) && Number(portRaw) >= 1024 && Number(portRaw) <= 65535;
+        const isValidState = /^[a-fA-F0-9]{16,128}$/.test(state);
+        const isValidApiKey = /^[A-Za-z0-9_-]{20,128}$/.test(apiKey);
+
+        if (!isValidPort || !isValidState || !isValidApiKey) {
             statusText.innerText = 'Parâmetros Inválidos';
             subText.innerText = 'Esta página deve ser aberta pelo aplicativo Robot Runner.';
             loginBtn.style.display = 'none';
         } else {
+            const portNum = Number(portRaw);
             const config = {
                 apiKey: apiKey,
                 authDomain: window.location.hostname,
@@ -116,8 +122,14 @@
                     subText.innerText = 'Retornando ao aplicativo...';
                     
                     // Get the Google ID Token from the credential, not the Firebase token
-                    const token = result.credential.idToken;
-                    window.location.href = `http://127.0.0.1:${port}/?code=${token}`;
+                    const token = result.credential && result.credential.idToken;
+                    if (!token) {
+                        throw new Error('Token de autenticação ausente.');
+                    }
+                    const callbackUrl = new URL(`http://127.0.0.1:${portNum}/`);
+                    callbackUrl.searchParams.set('code', token);
+                    callbackUrl.searchParams.set('state', state);
+                    window.location.href = callbackUrl.toString();
                 }).catch(err => {
                     console.error(err);
                     statusText.innerText = 'Erro';

@@ -212,4 +212,17 @@ companion/*.iml
 companion/.cxx/
 companion/captures/
 companion-release.jks
+companion/keystore.properties
+
+# Secrets, keys & local AI session files
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
+segredos.local.json
+.env.*
+!.env.example
+.claude/settings.local.json
+.claude/worktrees/
 

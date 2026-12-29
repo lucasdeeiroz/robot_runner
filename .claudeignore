@@ -1,0 +1,33 @@
+# Secrets & local credentials (never expose to AI context)
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
+companion/keystore.properties
+companion/local.properties
+segredos.local.json
+
+# Build outputs, caches & binary noise
+node_modules/
+dist/
+dist-ssr/
+target/
+src-tauri/target/
+.venv/
+__pycache__/
+.firebase/
+companion/.gradle/
+companion/build/
+companion/app/build/
+logs/
+logcat*/
+recordings/
+screenshots/
+scrcpy*/
+*.apk
+*.aab
+*.log

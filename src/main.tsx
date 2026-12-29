@@ -6,6 +6,13 @@ import { SettingsProvider } from "@/lib/settings";
 import { AuthProvider } from "./lib/authStore";
 import { CloudSyncProvider } from "./lib/cloudSync/CloudSyncProvider";
 
+window.addEventListener("error", (event) => {
+  console.error("Fatal Startup Error:", event.message, "at", event.filename, ":", event.lineno);
+});
+window.addEventListener("unhandledrejection", (event) => {
+  console.error("Unhandled Promise Rejection:", event.reason);
+});
+
 class GlobalErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean, error: Error | null }> {
   constructor(props: { children: React.ReactNode }) {
     super(props);

@@ -28,7 +28,7 @@ Esta skill permite inspecionar, exportar e consultar diretamente o banco de dado
 ```
 *Com múltiplos dispositivos:*
 ```powershell
-.\.agents\skills\room-device-inspector\scripts\pull_db.ps1 -DeviceSerial RQCR6002S1H
+.\.agents\skills\room-device-inspector\scripts\pull_db.ps1 -DeviceSerial R58M000TEST
 ```
 
 ### 2. Consultar tabelas locais

@@ -162,7 +162,7 @@ h6 {
 /* Global Focus Ring */
 :focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px rgb(var(--color-primary-container)), 0 0 0 3px rgb(var(--color-on-primary-container));
+  box-shadow: 0 0 0 2px var(--color-primary-container), 0 0 0 3px var(--color-on-primary-container);
 }
 
 /* RAI Chatbot "Ask RAI" Hover Shake & Ghost Effect */

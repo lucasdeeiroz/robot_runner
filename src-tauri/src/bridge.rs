@@ -98,18 +98,17 @@ fn is_allowed_origin(origin: &str) -> bool {
 }
 
 fn cors_headers(origin: Option<&str>) -> String {
-    let allow_origin = match origin {
-        Some(o) if is_allowed_origin(o) => o.trim(),
-        _ => "https://lucasdeeiroz.github.io",
-    };
-    format!(
-        "Access-Control-Allow-Origin: {}\r\n\
-         Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n\
-         Access-Control-Allow-Headers: Content-Type, Authorization\r\n\
-         Access-Control-Allow-Private-Network: true\r\n\
-         Vary: Origin\r\n",
-        allow_origin
-    )
+    match origin {
+        Some(o) if is_allowed_origin(o) => format!(
+            "Access-Control-Allow-Origin: {}\r\n\
+             Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n\
+             Access-Control-Allow-Headers: Content-Type, Authorization\r\n\
+             Access-Control-Allow-Private-Network: true\r\n\
+             Vary: Origin\r\n",
+            o.trim()
+        ),
+        _ => "Vary: Origin\r\n".to_string(),
+    }
 }
 
 async fn write_http_response(
@@ -458,14 +457,17 @@ fn extract_query_param(target: &str, key: &str) -> Option<String> {
     None
 }
 
-fn check_auth(headers: &HashMap<String, String>, target: &str, expected_token: &str) -> bool {
+fn check_auth(headers: &HashMap<String, String>, target: &str, path: &str, expected_token: &str) -> bool {
     if let Some(auth) = headers.get("authorization") {
         if let Some(bearer) = auth.strip_prefix("Bearer ").or_else(|| auth.strip_prefix("bearer ")) {
-            return bearer.trim() == expected_token;
+            return crate::auth::constant_time_eq(bearer.trim(), expected_token);
         }
     }
-    if let Some(qtok) = extract_query_param(target, "token") {
-        return qtok == expected_token;
+    // EventSource cannot attach Authorization headers, so query-string token auth is strictly limited to SSE.
+    if path == "/api/events" {
+        if let Some(qtok) = extract_query_param(target, "token") {
+            return crate::auth::constant_time_eq(&qtok, expected_token);
+        }
     }
     false
 }
@@ -1722,11 +1724,6 @@ async fn dispatch_bridge_command(
             let state = app.state::<crate::system::WakelockState>();
             to_json(crate::system::toggle_wakelock(state, false))
         }
-        "greet" => Ok(json!(format!(
-            "Hello, {}! You've been greeted from Rust!",
-            arg_str(&args, &["name"])?
-        ))),
-
         _ => Err(format!("Bridge command '{}' is not mapped yet.", cmd)),
     }
 }
@@ -1755,6 +1752,13 @@ async fn handle_client(
     let method = head.method.as_str();
     let path = head.target.split('?').next().unwrap_or(&head.target);
 
+    if let Some(o) = origin {
+        if !is_allowed_origin(o) {
+            write_error(&mut stream, "403 Forbidden", None, "Origin not allowed").await;
+            return;
+        }
+    }
+
     if method == "OPTIONS" {
         write_http_response(&mut stream, "204 No Content", "text/plain", origin, b"").await;
         return;
@@ -1772,7 +1776,7 @@ async fn handle_client(
         return;
     }
 
-    if !check_auth(&head.headers, &head.target, &token) {
+    if !check_auth(&head.headers, &head.target, path, &token) {
         write_error(&mut stream, "401 Unauthorized", origin, "Unauthorized: invalid or missing bridge token").await;
         return;
     }
@@ -1961,8 +1965,8 @@ pub async fn start_bridge_internal(
     }
 
     println!(
-        "[LocalBridge] Listening on http://127.0.0.1:{} (token: {})",
-        target_port, token
+        "[LocalBridge] Listening on http://127.0.0.1:{} (auth token active)",
+        target_port
     );
 
     Ok(BridgeStatus {
@@ -2129,5 +2133,25 @@ mod tests {
         files.prune_expired(Duration::ZERO);
         assert!(!path.exists());
         assert_eq!(files.take_download(&id), None);
+    }
+
+    #[test]
+    fn auth_restricts_query_token_to_sse_only() {
+        let empty = HashMap::new();
+        assert!(check_auth(&empty, "/api/events?token=secret123", "/api/events", "secret123"));
+        assert!(!check_auth(&empty, "/api/invoke?token=secret123", "/api/invoke", "secret123"));
+        assert!(!check_auth(&empty, "/api/upload?token=secret123", "/api/upload", "secret123"));
+
+        let mut hdrs = HashMap::new();
+        hdrs.insert("authorization".to_string(), "Bearer secret123".to_string());
+        assert!(check_auth(&hdrs, "/api/invoke", "/api/invoke", "secret123"));
+        assert!(!check_auth(&hdrs, "/api/invoke", "/api/invoke", "wrong"));
+    }
+
+    #[test]
+    fn cors_headers_never_reflect_untrusted_origins() {
+        assert!(cors_headers(Some("https://lucasdeeiroz.github.io")).contains("Access-Control-Allow-Origin: https://lucasdeeiroz.github.io"));
+        assert!(!cors_headers(Some("https://evil.example")).contains("Access-Control-Allow-Origin"));
+        assert!(!cors_headers(None).contains("Access-Control-Allow-Origin"));
     }
 }

@@ -29,3 +29,15 @@
 -dontwarn com.google.android.gms.internal.mlkit_**
 -dontwarn com.google.android.odml.**
 -dontwarn com.google.firebase.components.**
+
+# Prevent R8 horizontal class merging on Android lifecycle entry points and FGS/receiver lambdas
+-keep,allowobfuscation class com.lucasdeeiroz.robotrunner.CompanionServerService$* { *; }
+-keep,allowobfuscation class com.lucasdeeiroz.robotrunner.receiver.CompanionCommandReceiver$* { *; }
+-keep,allowobfuscation class com.lucasdeeiroz.robotrunner.overlay.StopwatchOverlayService$* { *; }
+-keep,allowobfuscation class com.lucasdeeiroz.robotrunner.service.CompanionAccessibilityService$* { *; }
+
+# Gson serializes app models by reflection: renaming or stripping their fields changes the JSON
+# consumed by the desktop app and the exported reports.
+-keepclassmembers class !com.lucasdeeiroz.robotrunner.ui.**,com.lucasdeeiroz.robotrunner.** {
+    !static !transient <fields>;
+}

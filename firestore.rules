@@ -1,10 +1,317 @@
 rules_version = '2';
 
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following user-scoped data structures
+// (no root /users/{userId} document is read or written by the client):
+//
+// 1. Collection: /users/{userId}/profiles/{profileId}
+//    Document ID: 'default', UUIDv4, or custom profile ID (1..128 chars)
+//    Active Profile Variant (deleted == false):
+//      - name: string (required, 1..200 chars) - display name of the profile
+//      - settings: string (required, 2..1000000 chars) - JSON-serialized syncable AppSettings (secrets/local paths stripped)
+//      - logos: map (optional) - keys restricted to ['customLogoLight', 'customLogoDark'];
+//               each value is a 'data:image/' string (12..300000 chars)
+//      - deleted: bool (required, false) - active profile marker
+//      - rev: string (required, 1..128 chars) - optimistic concurrency revision (UUID)
+//      - updatedAt: timestamp (required, == request.time) - server timestamp
+//    Tombstone Variant (deleted == true):
+//      - deleted: bool (required, true) - soft-delete tombstone for cross-device sync
+//      - rev: string (required, 1..128 chars) - optimistic concurrency revision (UUID)
+//      - updatedAt: timestamp (required, == request.time) - server timestamp
+//    Access: owner read/create/update; hard delete denied (tombstones used instead).
+//
+// 2. Document: /users/{userId}/sync/preferences
+//    Document ID: literal 'preferences'
+//    Fields:
+//      - values: map (required) - synced localStorage tool preferences; keys strictly limited
+//                to SYNCED_KEYS from src/lib/cloudSync/preferences.ts, all values bounded strings
+//      - rev: string (required, 1..128 chars) - optimistic concurrency revision (UUID)
+//      - updatedAt: timestamp (required, == request.time) - server timestamp
+//    Access: owner read/create/update; delete denied.
+//
+// 3. Collection: /users/{userId}/history/{runDocId}
+//    Document ID: 'run_<encodedKey>' (4..500 chars, starts with 'run_')
+//    Fields:
+//      - runId: string | null (required, max 200 chars; immutable on update)
+//      - logsPath: string (required, 1..256 chars) - profile name/ID used for query filtering
+//      - testPath: string (required, 0..2048 chars) - suite/test file path
+//      - suiteName: string (required, 0..512 chars) - test suite display name
+//      - status: string (required, 'passed' | 'failed')
+//      - exitCode: int (required, -2147483648..4294967295)
+//      - timestamp: timestamp (required, <= request.time + 1 day; historical logs allowed)
+//      - deviceName: string (required, 0..256 chars)
+//      - deviceModel: string | null (required, max 256 chars)
+//      - deviceUdid: string | null (required, max 256 chars)
+//      - androidVersion: string | null (required, max 64 chars)
+//      - framework: string | null (required, max 64 chars)
+//      - passCount: int (required, 0..1000000)
+//      - failCount: int (required, 0..1000000)
+//      - duration: string (required, 0..64 chars)
+//    Access: owner read/create/update; delete denied.
+//
+// Everything outside these explicit paths is denied by default.
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Each account can only reach its own data; everything else is denied by default
-    match /users/{userId}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        ('uid' in resource.data && request.resource.data.uid == resource.data.uid);
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isNullableString(val, maxLen) {
+      return val == null || (val is string && val.size() <= maxLen);
+    }
+
+    function isOptionalBoundedString(mapData, key, maxLen) {
+      return !(key in mapData) || (mapData[key] is string && mapData[key].size() <= maxLen);
+    }
+
+    function isOptionalEnumString(mapData, key, allowed) {
+      return !(key in mapData) || (mapData[key] is string && mapData[key] in allowed);
+    }
+
+    function isValidRev(rev) {
+      return isNonEmptyString(rev, 128);
+    }
+
+    function isValidLogoValue(val) {
+      return val is string &&
+        val.size() > 11 &&
+        val.size() <= 300000 &&
+        val[0:11] == 'data:image/';
+    }
+
+    function isValidLogosMap(logos) {
+      return logos is map &&
+        logos.keys().hasOnly(['customLogoLight', 'customLogoDark']) &&
+        (!('customLogoLight' in logos) || isValidLogoValue(logos.customLogoLight)) &&
+        (!('customLogoDark' in logos) || isValidLogoValue(logos.customLogoDark));
+    }
+
+    // ===============================================================
+    // Domain Validators (invoked on BOTH create and update)
+    // ===============================================================
+
+    function isValidProfileId(profileId) {
+      return isNonEmptyString(profileId, 128);
+    }
+
+    function isValidProfileDoc(data) {
+      return 'deleted' in data &&
+        data.deleted is bool &&
+        (
+          (
+            data.deleted == true &&
+            hasOnlyAllowedFields(data, ['deleted', 'rev', 'updatedAt']) &&
+            hasRequiredFields(data, ['deleted', 'rev', 'updatedAt']) &&
+            isValidRev(data.rev) &&
+            data.updatedAt == request.time
+          ) || (
+            data.deleted == false &&
+            hasOnlyAllowedFields(data, ['name', 'settings', 'logos', 'deleted', 'rev', 'updatedAt']) &&
+            hasRequiredFields(data, ['name', 'settings', 'deleted', 'rev', 'updatedAt']) &&
+            isNonEmptyString(data.name, 200) &&
+            data.settings is string &&
+            data.settings.size() >= 2 &&
+            data.settings.size() <= 1000000 &&
+            (!('logos' in data) || isValidLogosMap(data.logos)) &&
+            isValidRev(data.rev) &&
+            data.updatedAt == request.time
+          )
+        );
+    }
+
+    function isValidPreferencesMap(values) {
+      return values is map &&
+        values.keys().hasOnly([
+          'saved_commands',
+          'exploration_config_mode',
+          'exploration_config_limits',
+          'exploration_config_avoid',
+          'exploration_config_escape',
+          'exploration_config_priority',
+          'exploration_config_targetPackage',
+          'exploration_config_allowedPackages',
+          'exploration_config_useAi',
+          'exploration_config_aiPrompt',
+          'checkup_customFirmwareRecipe',
+          'checkup_packageFilterMode',
+          'checkup_packageFilterPrefixes',
+          'checkup_propsFilterMode',
+          'checkup_propsFilterPrefixes',
+          'checkup_basePropsPrefixes'
+        ]) &&
+        isOptionalBoundedString(values, 'saved_commands', 100000) &&
+        isOptionalEnumString(values, 'exploration_config_mode', ['new', 'all', 'specific']) &&
+        isOptionalEnumString(values, 'exploration_config_limits', ['default', 'custom']) &&
+        isOptionalBoundedString(values, 'exploration_config_avoid', 16384) &&
+        isOptionalBoundedString(values, 'exploration_config_escape', 16384) &&
+        isOptionalBoundedString(values, 'exploration_config_priority', 16384) &&
+        isOptionalBoundedString(values, 'exploration_config_targetPackage', 512) &&
+        isOptionalBoundedString(values, 'exploration_config_allowedPackages', 16384) &&
+        isOptionalEnumString(values, 'exploration_config_useAi', ['true', 'false']) &&
+        isOptionalBoundedString(values, 'exploration_config_aiPrompt', 32768) &&
+        isOptionalBoundedString(values, 'checkup_customFirmwareRecipe', 100000) &&
+        isOptionalEnumString(values, 'checkup_packageFilterMode', ['include', 'exclude']) &&
+        isOptionalBoundedString(values, 'checkup_packageFilterPrefixes', 16384) &&
+        isOptionalEnumString(values, 'checkup_propsFilterMode', ['include', 'exclude']) &&
+        isOptionalBoundedString(values, 'checkup_propsFilterPrefixes', 16384) &&
+        isOptionalBoundedString(values, 'checkup_basePropsPrefixes', 16384);
+    }
+
+    function isValidPreferencesDoc(data) {
+      return hasOnlyAllowedFields(data, ['values', 'rev', 'updatedAt']) &&
+        hasRequiredFields(data, ['values', 'rev', 'updatedAt']) &&
+        isValidPreferencesMap(data.values) &&
+        isValidRev(data.rev) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidHistoryDocId(runDocId) {
+      return runDocId is string &&
+        runDocId.size() >= 4 &&
+        runDocId.size() <= 500 &&
+        runDocId[0:4] == 'run_';
+    }
+
+    function isValidHistoryDoc(data) {
+      return hasOnlyAllowedFields(data, [
+          'runId',
+          'logsPath',
+          'testPath',
+          'suiteName',
+          'status',
+          'exitCode',
+          'timestamp',
+          'deviceName',
+          'deviceModel',
+          'deviceUdid',
+          'androidVersion',
+          'framework',
+          'passCount',
+          'failCount',
+          'duration'
+        ]) &&
+        hasRequiredFields(data, [
+          'runId',
+          'logsPath',
+          'testPath',
+          'suiteName',
+          'status',
+          'exitCode',
+          'timestamp',
+          'deviceName',
+          'deviceModel',
+          'deviceUdid',
+          'androidVersion',
+          'framework',
+          'passCount',
+          'failCount',
+          'duration'
+        ]) &&
+        isNullableString(data.runId, 200) &&
+        isNonEmptyString(data.logsPath, 256) &&
+        isBoundedString(data.testPath, 2048) &&
+        isBoundedString(data.suiteName, 512) &&
+        data.status is string && data.status in ['passed', 'failed'] &&
+        data.exitCode is int && data.exitCode >= -2147483648 && data.exitCode <= 4294967295 &&
+        data.timestamp is timestamp && data.timestamp <= request.time + duration.value(1, 'd') &&
+        isBoundedString(data.deviceName, 256) &&
+        isNullableString(data.deviceModel, 256) &&
+        isNullableString(data.deviceUdid, 256) &&
+        isNullableString(data.androidVersion, 64) &&
+        isNullableString(data.framework, 64) &&
+        data.passCount is int && data.passCount >= 0 && data.passCount <= 1000000 &&
+        data.failCount is int && data.failCount >= 0 && data.failCount <= 1000000 &&
+        isBoundedString(data.duration, 64);
+    }
+
+    // ===============================================================
+    // Explicit Collection & Document Rules
+    // ===============================================================
+
+    // Synced profiles (settings + optional logos, or soft-delete tombstones)
+    match /users/{userId}/profiles/{profileId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        uidUnchanged() &&
+        isValidProfileId(profileId) &&
+        isValidProfileDoc(request.resource.data);
+      allow update: if isOwner(userId) &&
+        uidNotModified() &&
+        isValidProfileId(profileId) &&
+        isValidProfileDoc(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Synced account-level tool preferences (single known document)
+    match /users/{userId}/sync/preferences {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        uidUnchanged() &&
+        isValidPreferencesDoc(request.resource.data);
+      allow update: if isOwner(userId) &&
+        uidNotModified() &&
+        isValidPreferencesDoc(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Global test execution history summaries
+    match /users/{userId}/history/{runDocId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        uidUnchanged() &&
+        isValidHistoryDocId(runDocId) &&
+        isValidHistoryDoc(request.resource.data);
+      allow update: if isOwner(userId) &&
+        uidNotModified() &&
+        isValidHistoryDocId(runDocId) &&
+        isValidHistoryDoc(request.resource.data) &&
+        (!('runId' in resource.data) || request.resource.data.runId == resource.data.runId);
+      allow delete: if false;
+    }
+
+    // Explicit default-deny fallback for all other collections and documents
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

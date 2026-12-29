@@ -30,11 +30,6 @@ mod cmd_registry;
 mod files;
 mod bridge;
 
-#[tauri::command]
-fn greet(name: &str) -> String {
-    format!("Hello, {}! You've been greeted from Rust!", name)
-}
-
 #[cfg(target_os = "windows")]
 mod win32 {
     use std::ffi::c_void;

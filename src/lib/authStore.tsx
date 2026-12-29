@@ -138,12 +138,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           reject(new Error("Timeout"));
         }, 300000); // 5 min
 
-        const unlistenReady = listen<{ port: number }>('auth-server-ready', (event) => {
-          const { port } = event.payload;
+        const unlistenReady = listen<{ port: number; state: string }>('auth-server-ready', (event) => {
+          const { port, state } = event.payload;
           const projectID = import.meta.env.VITE_FIREBASE_PROJECT_ID;
           const apiKey = import.meta.env.VITE_FIREBASE_API_KEY;
           
-          const bridgeUrl = `https://${projectID}.firebaseapp.com/login.html?port=${port}&apiKey=${apiKey}`;
+          const bridgeUrl = `https://${projectID}.firebaseapp.com/login.html?port=${encodeURIComponent(String(port))}&state=${encodeURIComponent(state)}&apiKey=${encodeURIComponent(apiKey)}`;
           console.log(`Opening Firebase auth bridge on port ${port}`);
           openUrl(bridgeUrl);
         });

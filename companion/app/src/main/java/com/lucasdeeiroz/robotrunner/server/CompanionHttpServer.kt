@@ -73,6 +73,8 @@ class CompanionHttpServer(
             return newFixedLengthResponse(Response.Status.UNAUTHORIZED, "application/json", err.toString())
         }
 
+        session.headers["content-type"]?.let { session.headers["content-type"] = JsonBody.withUtf8Charset(it) }
+
         requestCount++
         touchRequest()
         com.lucasdeeiroz.robotrunner.sync.ThemeSyncManager.heartbeat()
@@ -254,7 +256,7 @@ class CompanionHttpServer(
                         val map = HashMap<String, String>()
                         session.parseBody(map)
                         val postData = map["postData"]
-                        val json = gson.fromJson(postData, JsonObject::class.java)
+                        val json = JsonBody.parse(postData)
                         val x = json?.get("x")?.asFloat ?: 0f
                         val y = json?.get("y")?.asFloat ?: 0f
                         val success = service.performTap(x, y)
@@ -283,7 +285,7 @@ class CompanionHttpServer(
                         val map = HashMap<String, String>()
                         session.parseBody(map)
                         val postData = map["postData"]
-                        val json = gson.fromJson(postData, JsonObject::class.java)
+                        val json = JsonBody.parse(postData)
                         val resourceId = json?.get("resourceId")?.asString
                         val textMatch = json?.get("text")?.asString
                         val contentDesc = json?.get("contentDescription")?.asString
@@ -814,7 +816,7 @@ class CompanionHttpServer(
                     val map = HashMap<String, String>()
                     session.parseBody(map)
                     val postData = map["postData"]
-                    val json = gson.fromJson(postData, JsonObject::class.java)
+                    val json = JsonBody.parse(postData)
                     
                     val theme = json?.get("theme")?.asString ?: "dark"
                     val primaryColor = json?.get("primaryColor")?.asString
@@ -849,7 +851,7 @@ class CompanionHttpServer(
                     val map = HashMap<String, String>()
                     session.parseBody(map)
                     val postData = map["postData"]
-                    val json = gson.fromJson(postData, JsonObject::class.java)
+                    val json = JsonBody.parse(postData)
                     
                     val hostname = json?.get("hostname")?.asString ?: "Unknown Host"
                     val osName = json?.get("os_name")?.asString ?: "Unknown OS"
@@ -880,7 +882,7 @@ class CompanionHttpServer(
                     val map = HashMap<String, String>()
                     session.parseBody(map)
                     val postData = map["postData"]
-                    val json = gson.fromJson(postData, JsonObject::class.java)
+                    val json = JsonBody.parse(postData)
                     
                     val type = json?.get("type")?.asString ?: "unknown"
                     val status = json?.get("status")?.asString ?: "info"

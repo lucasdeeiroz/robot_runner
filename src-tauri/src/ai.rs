@@ -1,6 +1,36 @@
-use crate::errors::{AppResult, AppError};
-use tauri::command;
+use crate::errors::{AppError, AppResult};
+use std::path::PathBuf;
 use std::process::Stdio;
+use tauri::command;
+
+/// Automatically removes temporary files created for AI CLI invocations when dropped.
+struct TempFileGuard(Vec<PathBuf>);
+
+impl TempFileGuard {
+    fn new() -> Self {
+        Self(Vec::new())
+    }
+
+    fn track(&mut self, path: PathBuf) {
+        self.0.push(path);
+    }
+}
+
+impl Drop for TempFileGuard {
+    fn drop(&mut self) {
+        for path in &self.0 {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
+fn is_safe_session_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 128
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
 
 #[command]
 pub async fn call_claude_code_cli(
@@ -72,13 +102,14 @@ pub async fn call_claude_code_cli(
         }
     }
 
+    let mut _temp_files = TempFileGuard::new();
     let mut full_prompt = prompt.clone();
     if let Some(b64) = image_base_64 {
         if !b64.is_empty() {
             use base64::Engine;
             let temp_dir = std::env::temp_dir();
             let timestamp = chrono::Local::now().timestamp_micros();
-            let file_name = format!("claude_screenshot_{}.png", timestamp);
+            let file_name = format!("claude_screenshot_{}_{:08x}.png", timestamp, rand::random::<u32>());
             let file_path = temp_dir.join(file_name);
 
             let clean_b64 = if let Some(pos) = b64.find("base64,") {
@@ -89,6 +120,7 @@ pub async fn call_claude_code_cli(
 
             if let Ok(decoded) = base64::engine::general_purpose::STANDARD.decode(clean_b64.trim()) {
                 if std::fs::write(&file_path, decoded).is_ok() {
+                    _temp_files.track(file_path.clone());
                     full_prompt = format!(
                         "{}\n\n[VISUAL CONTEXT]: The image/screenshot for visual inspection is saved at: {}\nPlease inspect or view this image file to fulfill the user request and extract/analyze the content.",
                         full_prompt,
@@ -245,6 +277,7 @@ pub async fn call_antigravity_cli(
     _json_schema: Option<String>,
     resume_session_id: Option<String>
 ) -> AppResult<String> {
+    let mut _temp_files = TempFileGuard::new();
     let mut full_prompt = String::new();
     
     // Add System Instruction if present
@@ -263,7 +296,7 @@ pub async fn call_antigravity_cli(
             use base64::Engine;
             let temp_dir = std::env::temp_dir();
             let timestamp = chrono::Local::now().timestamp_micros();
-            let file_name = format!("agy_screenshot_{}.png", timestamp);
+            let file_name = format!("agy_screenshot_{}_{:08x}.png", timestamp, rand::random::<u32>());
             let file_path = temp_dir.join(file_name);
             
             let clean_b64 = if let Some(pos) = b64.find("base64,") {
@@ -274,6 +307,7 @@ pub async fn call_antigravity_cli(
 
             if let Ok(decoded) = base64::engine::general_purpose::STANDARD.decode(clean_b64.trim()) {
                 if std::fs::write(&file_path, decoded).is_ok() {
+                    _temp_files.track(file_path.clone());
                     full_prompt = format!(
                         "{}\n\n[VISUAL CONTEXT]: The screenshot of the current screen/state is saved at: {}\nIf you need to analyze it, you can view this file using your tools.",
                         full_prompt,
@@ -290,11 +324,12 @@ pub async fn call_antigravity_cli(
     let prompt_to_pass = if full_prompt.len() > 7500 {
         let temp_dir = std::env::temp_dir();
         let timestamp = chrono::Local::now().timestamp_micros();
-        let file_name = format!("agy_prompt_{}.txt", timestamp);
+        let file_name = format!("agy_prompt_{}_{:08x}.txt", timestamp, rand::random::<u32>());
         let file_path = temp_dir.join(file_name);
         
         match std::fs::write(&file_path, &full_prompt) {
             Ok(_) => {
+                _temp_files.track(file_path.clone());
                 format!(
                     "Read the text file at '{}' using your file reading tools. It contains the system instructions and the user query you must execute. Respond directly with the requested output format and nothing else.",
                     file_path.to_string_lossy()
@@ -361,9 +396,11 @@ pub async fn call_antigravity_cli(
                 // Find either the database specified by resume_session_id or the most recently modified .db file
                 let mut target_db_path = None;
                 if let Some(ref session_id) = resume_session_id {
-                    let specific_db = conversations_dir.join(format!("{}.db", session_id));
-                    if specific_db.exists() {
-                        target_db_path = Some(specific_db);
+                    if is_safe_session_id(session_id) {
+                        let specific_db = conversations_dir.join(format!("{}.db", session_id));
+                        if specific_db.exists() {
+                            target_db_path = Some(specific_db);
+                        }
                     }
                 }
 
@@ -491,6 +528,7 @@ pub async fn call_antigravity_cli(
 
 #[cfg(test)]
 mod tests {
+    use super::*;
 
     #[tokio::test]
     async fn test_antigravity_cli_exec_requires_env_key() {
@@ -498,5 +536,27 @@ mod tests {
             return;
         };
         assert!(!api_key.trim().is_empty());
+    }
+
+    #[test]
+    fn temp_file_guard_removes_tracked_files_on_drop() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("temp_shot.png");
+        std::fs::write(&path, b"png").unwrap();
+        assert!(path.exists());
+        {
+            let mut guard = TempFileGuard::new();
+            guard.track(path.clone());
+        }
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn rejects_path_traversal_session_ids() {
+        assert!(is_safe_session_id("abc-123_XYZ"));
+        assert!(!is_safe_session_id(""));
+        assert!(!is_safe_session_id("../secret"));
+        assert!(!is_safe_session_id("a/b"));
+        assert!(!is_safe_session_id("a\\b"));
     }
 }

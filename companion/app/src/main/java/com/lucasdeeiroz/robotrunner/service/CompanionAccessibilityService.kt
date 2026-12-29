@@ -190,13 +190,14 @@ class CompanionAccessibilityService : AccessibilityService() {
 
         val matchingNodes = mutableListOf<AccessibilityNodeInfo>()
         collectMatchingNodes(root, criteria, matchingNodes)
-        return if (matchingNodes.isNotEmpty()) {
-            if (criteria.instance in matchingNodes.indices) {
-                matchingNodes[criteria.instance]
-            } else {
-                matchingNodes[0]
-            }
-        } else null
+        return selectNode(matchingNodes, criteria)
+    }
+
+    private fun selectNode(
+        nodes: List<AccessibilityNodeInfo>,
+        criteria: com.lucasdeeiroz.robotrunner.model.LocatorCriteria
+    ): AccessibilityNodeInfo? = criteria.select(nodes) {
+        criteria.isExactMatch(it.viewIdResourceName, it.text?.toString(), it.contentDescription?.toString())
     }
 
     fun performNodeActionByCriteria(
@@ -234,13 +235,8 @@ class CompanionAccessibilityService : AccessibilityService() {
         val matchingNodes = mutableListOf<AccessibilityNodeInfo>()
         collectMatchingNodes(root, criteria, matchingNodes)
 
-        if (matchingNodes.isNotEmpty()) {
-            val targetNode = if (criteria.instance in matchingNodes.indices) {
-                matchingNodes[criteria.instance]
-            } else {
-                matchingNodes[0]
-            }
-
+        val targetNode = selectNode(matchingNodes, criteria)
+        if (targetNode != null) {
             return when (action.lowercase()) {
                 "click", "tap" -> {
                     val rect = android.graphics.Rect()
@@ -258,11 +254,13 @@ class CompanionAccessibilityService : AccessibilityService() {
                         curr = curr.parent
                     }
 
-                    if (rect.width() > 0 && rect.height() > 0 && cx > 0 && cy > 0) {
-                        performTap(cx, cy)
+                    // Tap only as a fallback: doing both would click the element twice.
+                    if (accessibilityClicked) {
                         true
+                    } else if (rect.width() > 0 && rect.height() > 0 && cx > 0 && cy > 0) {
+                        performTap(cx, cy)
                     } else {
-                        accessibilityClicked || targetNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                        targetNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                     }
                 }
                 "input", "set_text" -> {
