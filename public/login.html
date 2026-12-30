@@ -93,7 +93,9 @@
         const subText = document.getElementById('sub');
 
         const isValidPort = /^\d{4,5}$/.test(portRaw) && Number(portRaw) >= 1024 && Number(portRaw) <= 65535;
-        const isValidState = /^[a-fA-F0-9]{16,128}$/.test(state);
+        // App versions up to 3.3.1 do not send a state. Newer ones always do, and refuse a callback without it.
+        const hasState = params.has('state');
+        const isValidState = !hasState || /^[a-fA-F0-9]{16,128}$/.test(state);
         const isValidApiKey = /^[A-Za-z0-9_-]{20,128}$/.test(apiKey);
 
         if (typeof firebase === 'undefined') {
@@ -135,7 +137,7 @@
                     }
                     const callbackUrl = new URL(`http://127.0.0.1:${portNum}/`);
                     callbackUrl.searchParams.set('code', token);
-                    callbackUrl.searchParams.set('state', state);
+                    if (hasState) callbackUrl.searchParams.set('state', state);
                     window.location.href = callbackUrl.toString();
                 }).catch(err => {
                     console.error(err);
