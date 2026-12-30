@@ -121,7 +121,8 @@ export const es = {
             update_downloaded: "¡Descarga completa! Abriendo instalador...",
             update_download_error: "Error al descargar la actualización.",
             update_checksum_mismatch: "Falló la verificación de integridad: el archivo descargado no coincide con SHA256SUMS.txt. La actualización NO se aplicó. Descárguela manualmente desde la página de releases de GitHub.",
-            update_checksum_missing: "Esta versión no tiene una entrada en SHA256SUMS.txt para el archivo portable, por lo que no se puede verificar. La actualización NO se aplicó. Descárguela manualmente desde la página de releases de GitHub.",
+            update_checksum_missing: "Esta versión no tiene una entrada en SHA256SUMS.txt para este archivo, por lo que no se puede verificar. La actualización NO se aplicó. Descárguela manualmente desde la página de releases de GitHub.",
+            update_signature_invalid: "La firma de esta versión no existe o no es válida, por lo que no se puede confirmar su origen. La actualización NO se aplicó. Consulte la página del proyecto en GitHub antes de descargarla manualmente.",
             update_invalid_asset: "Nombre de archivo de actualización inesperado. La actualización NO se aplicó. Descárguela manualmente desde la página de releases de GitHub."
         },
         ai_agent: {

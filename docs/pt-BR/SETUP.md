@@ -96,10 +96,12 @@ A partir daí o workflow, sem nenhuma intervenção:
 - **Valida** se a tag bate com todas as versões do projeto (falha logo no início, indicando o comando exato para corrigir).
 - **Gera as notas da release** a partir dos commits desde a tag anterior, agrupados em Features / Improvements / Bug Fixes etc., com uma tabela de downloads para cada plataforma. Releases estáveis listam as mudanças desde a última release **estável**.
 - **Compila** Windows, macOS, Linux e o APK do Companion, e **falha se algum arquivo esperado estiver faltando**.
-- **Publica** a release com um `SHA256SUMS.txt` somente depois que todos os builds tiverem sucesso.
+- **Publica** a release com um `SHA256SUMS.txt` assinado somente depois que todos os builds tiverem sucesso.
 - **Canais**: tags com `-alpha`, `-dev`, `-beta` ou `-rc` são publicadas como **pré-release** (não são oferecidas ao canal de atualização Stable nem enviadas ao Winget). Tags `-stableN` e `X.Y.Z` simples são releases **estáveis**.
 - **Winget**: releases estáveis são enviadas automaticamente quando o secret `WINGET_TOKEN` está configurado.
 
 Para refazer o build de uma tag existente, abra **Actions > Release > Run workflow** e informe a tag (ex.: `v3.0.1-beta1`).
 
 **Assinatura do Companion (configuração única):** para que os usuários atualizem o `companion.apk` sem desinstalar, crie uma keystore de release e cadastre estes secrets no repositório: `COMPANION_KEYSTORE_BASE64` (o arquivo `.jks` em Base64), `COMPANION_KEYSTORE_PASSWORD`, `COMPANION_KEY_ALIAS` e `COMPANION_KEY_PASSWORD`. Sem eles, **releases estáveis falham** (para não publicar um APK que não pode ser atualizado por cima); pré-releases são assinadas com uma chave de debug temporária e o workflow exibe um aviso.
+
+**Assinatura das atualizações (configuração única, obrigatória):** o app só instala releases assinadas com a chave do projeto, e o workflow **falha antes de compilar** se a chave não estiver configurada. Rode `node scripts/generate_update_key.mjs`, cole a chave pública exibida em `UPDATE_PUBLIC_KEY` (`src-tauri/src/updater.rs`) e cadastre estes secrets no repositório: `UPDATE_SIGNING_KEY` (todo o conteúdo do arquivo `.pem` gerado) e `UPDATE_SIGNING_PASSPHRASE`. Guarde uma cópia de segurança dos dois: se a chave for perdida, as versões instaladas recusam novas atualizações e os usuários precisam baixar a próxima manualmente.

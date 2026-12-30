@@ -4,8 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Robot Runner - Autenticação</title>
-    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <!-- Pinned with SRI: changing the version requires new hashes -->
+    <script src="https://www.gstatic.com/firebasejs/13.2.0/firebase-app-compat.js" integrity="sha384-cLbh0Cu4dx/85kRPmEgNAXMBIChYFkojdl+72mu8+CktIaQ1u3yBrkyiKnDRkZ2q" crossorigin="anonymous"></script>
+    <script src="https://www.gstatic.com/firebasejs/13.2.0/firebase-auth-compat.js" integrity="sha384-4nmyawBuPA7UcE167bEqFiWjWvbYi/4+pPVJIglWre5cWJrdcMmq1BQJejMsZjFb" crossorigin="anonymous"></script>
     <style>
         body {
             background: #0f172a;
@@ -95,7 +96,13 @@
         const isValidState = /^[a-fA-F0-9]{16,128}$/.test(state);
         const isValidApiKey = /^[A-Za-z0-9_-]{20,128}$/.test(apiKey);
 
-        if (!isValidPort || !isValidState || !isValidApiKey) {
+        if (typeof firebase === 'undefined') {
+            // Blocked by the integrity check or by the network
+            statusText.innerText = 'Erro';
+            statusText.className = 'error';
+            subText.innerText = 'Não foi possível carregar o login com segurança. Verifique a conexão e recarregue a página.';
+            loginBtn.style.display = 'none';
+        } else if (!isValidPort || !isValidState || !isValidApiKey) {
             statusText.innerText = 'Parâmetros Inválidos';
             subText.innerText = 'Esta página deve ser aberta pelo aplicativo Robot Runner.';
             loginBtn.style.display = 'none';

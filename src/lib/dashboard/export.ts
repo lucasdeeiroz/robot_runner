@@ -1,5 +1,5 @@
 
-import * as XLSX from 'xlsx';
+import { buildXlsx, XLSX_MIME } from '../xlsxWriter';
 import { Document, Packer, Paragraph, HeadingLevel, AlignmentType, TextRun } from 'docx';
 import { saveAs } from 'file-saver';
 
@@ -170,29 +170,15 @@ export function exportToXlsx(content: string, language: string = 'en') {
         ["", strings.evidence, "", "", "", ""]
     ];
 
-    const ws = XLSX.utils.aoa_to_sheet(data);
-
-    // Merges
-    const evidenceLine = 7 + tests.length + 1;
-    ws["!merges"] = [
-        { s: { r: 0, c: 0 }, e: { r: 0, c: 5 } }, // Title
-        { s: { r: evidenceLine, c: 0 }, e: { r: evidenceLine, c: 5 } } // Evidence Title
-    ];
-
-    // Column Widths
-    ws["!cols"] = [
-        { wch: 12 },
-        { wch: 100 },
-        { wch: 50 },
-        { wch: 35 },
-        { wch: 10 },
-        { wch: 25 }
-    ];
-
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, strings.sheetName);
-    const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-    const blob = new Blob([wbout], { type: "application/octet-stream" });
+    // Titles sit in column B, so merge from there: a merged range only shows its first cell
+    const evidenceRow = data.length;
+    const xlsx = buildXlsx([{
+        name: strings.sheetName,
+        rows: data,
+        merges: ['B1:F1', `B${evidenceRow}:F${evidenceRow}`],
+        columnWidths: [12, 100, 50, 35, 10, 25]
+    }]);
+    const blob = new Blob([xlsx], { type: XLSX_MIME });
     saveAs(blob, strings.fileNameXlsx);
 
     return blob;

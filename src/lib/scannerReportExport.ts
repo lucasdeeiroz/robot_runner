@@ -1,4 +1,4 @@
-import * as XLSX from "xlsx";
+import { buildXlsx, XLSX_MIME } from "./xlsxWriter";
 import { Document, Packer, Paragraph, Table, TableRow, TableCell, TextRun, HeadingLevel, WidthType } from "docx";
 import { saveAs } from "file-saver";
 import type { ScannerLap } from "@/hooks/useScannerStopwatch";
@@ -69,8 +69,6 @@ function buildSummaryGroups(laps: ScannerLap[]): GroupStats[] {
 
 export function exportScannerExcel(laps: ScannerLap[], deviceId: string) {
     if (laps.length === 0) return;
-    const wb = XLSX.utils.book_new();
-
     const groups = buildSummaryGroups(laps);
     const summaryData = [
         ["Scanner Validation Report", `Device: ${deviceId}`],
@@ -79,8 +77,6 @@ export function exportScannerExcel(laps: ScannerLap[], deviceId: string) {
         ["Group", "Valid", "Total", "Min (ms)", "Median P50 (ms)", "Mean (ms)", "P95 (ms)", "Max (ms)", "GS1 <= 300ms"],
         ...groups.map((g) => [g.label, g.validCount, g.totalCount, g.min, g.p50, g.mean, g.p95, g.max, g.gs1]),
     ];
-    const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);
-    XLSX.utils.book_append_sheet(wb, wsSummary, "Summary");
 
     const rawData = [
         ["#", "Mode", "Symbology", "Content", "Init (ms)", "Search (ms)", "Decode (ms)", "Total (ms)", "Distance (cm)", "GS1 <= 300ms"],
@@ -97,11 +93,12 @@ export function exportScannerExcel(laps: ScannerLap[], deviceId: string) {
             l.totalLatencyMs <= 300 ? "Yes" : "No",
         ]),
     ];
-    const wsRaw = XLSX.utils.aoa_to_sheet(rawData);
-    XLSX.utils.book_append_sheet(wb, wsRaw, "Raw Data");
 
-    const out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
-    saveAs(new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `scanner_benchmark_${Date.now()}.xlsx`);
+    const xlsx = buildXlsx([
+        { name: "Summary", rows: summaryData },
+        { name: "Raw Data", rows: rawData },
+    ]);
+    saveAs(new Blob([xlsx], { type: XLSX_MIME }), `scanner_benchmark_${Date.now()}.xlsx`);
 }
 
 export async function exportScannerWord(laps: ScannerLap[], deviceId: string) {
