@@ -121,7 +121,8 @@ export const en = {
             update_downloaded: "Download complete! Opening installer...",
             update_download_error: "Failed to download update.",
             update_checksum_mismatch: "Integrity check failed: the downloaded file does not match SHA256SUMS.txt. The update was NOT applied. Please download it manually from the GitHub releases page.",
-            update_checksum_missing: "This release has no SHA256SUMS.txt entry for the portable file, so it cannot be verified. The update was NOT applied. Please download it manually from the GitHub releases page.",
+            update_checksum_missing: "This release has no SHA256SUMS.txt entry for this file, so it cannot be verified. The update was NOT applied. Please download it manually from the GitHub releases page.",
+            update_signature_invalid: "The signature of this release is missing or invalid, so its origin cannot be confirmed. The update was NOT applied. Check the project's GitHub page before downloading it manually.",
             update_invalid_asset: "Unexpected update file name. The update was NOT applied. Please download it manually from the GitHub releases page."
         },
         ai_agent: {

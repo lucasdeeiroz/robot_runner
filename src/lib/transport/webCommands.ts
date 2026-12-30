@@ -183,6 +183,7 @@ const DESKTOP_ONLY_COMMANDS = new Set([
     "create_venv",
     "install_requirements",
     "apply_portable_update",
+    "verify_update_asset",
     "check_environment",
     "dispatch_telemetry_event",
     "get_ai_context",

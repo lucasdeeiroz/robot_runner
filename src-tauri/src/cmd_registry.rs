@@ -149,6 +149,7 @@ macro_rules! generate_robot_runner_handler {
             crate::files::get_portable_settings,
             crate::files::save_portable_settings,
             crate::updater::apply_portable_update,
+            crate::updater::verify_update_asset,
             crate::companion::check_companion_installed,
             crate::companion::start_companion_forward,
             crate::companion::stop_companion_forward,

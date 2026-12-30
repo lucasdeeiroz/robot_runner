@@ -44,6 +44,13 @@ jobs:
         with:
           node-version: '22'
 
+      # Without it the app would refuse the release, so fail before building anything
+      - name: Check update signing key
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          UPDATE_SIGNING_PASSPHRASE: ${{ secrets.UPDATE_SIGNING_PASSPHRASE }}
+        run: node scripts/ci/sign_checksums.mjs check
+
       # Fails early when the tag does not match package.json / tauri.conf.json / Cargo.toml / companion
       - name: Validate tag and generate release notes
         id: info
@@ -204,13 +211,25 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - name: Generate and upload SHA256SUMS.txt
-        run: |
-          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir assets
-          rm -f assets/SHA256SUMS.txt
-          (cd assets && sha256sum * > ../SHA256SUMS.txt)
-          cat SHA256SUMS.txt
-          gh release upload "$RELEASE_TAG" SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Download release assets
+        run: gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir assets
+
+      - name: Generate and sign SHA256SUMS.txt
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          UPDATE_SIGNING_PASSPHRASE: ${{ secrets.UPDATE_SIGNING_PASSPHRASE }}
+        run: node scripts/ci/sign_checksums.mjs sign assets .
+
+      - name: Upload SHA256SUMS.txt and its signature
+        run: gh release upload "$RELEASE_TAG" SHA256SUMS.txt SHA256SUMS.txt.sig --clobber --repo "$GITHUB_REPOSITORY"
 
       # Only reached when every build succeeded, so a partial release is never published
       - name: Publish release

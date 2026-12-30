@@ -96,10 +96,12 @@ The workflow then, without any intervention:
 - **Validates** that the tag matches every project version (fails early with the exact fix command otherwise).
 - **Generates the release notes** from the commits since the previous tag, grouped into Features / Improvements / Bug Fixes / etc., plus a download table for every platform. Stable releases list changes since the previous **stable** release.
 - **Builds** Windows, macOS, Linux and the Companion APK, and **fails if any expected file is missing**.
-- **Publishes** the release with a `SHA256SUMS.txt` only after every build succeeded.
+- **Publishes** the release with a signed `SHA256SUMS.txt` only after every build succeeded.
 - **Channels**: tags containing `-alpha`, `-dev`, `-beta` or `-rc` are published as **pre-releases** (not offered to the Stable update channel and not sent to Winget). `-stableN` and plain `X.Y.Z` tags are **stable** releases.
 - **Winget**: stable releases are submitted automatically when the `WINGET_TOKEN` secret is configured.
 
 To rebuild an existing tag, open **Actions > Release > Run workflow** and type the tag (e.g. `v3.0.1-beta1`).
 
 **Companion signing (one-time setup):** to let users update `companion.apk` without uninstalling it, create a release keystore and add these repository secrets: `COMPANION_KEYSTORE_BASE64` (the `.jks` file in Base64), `COMPANION_KEYSTORE_PASSWORD`, `COMPANION_KEY_ALIAS` and `COMPANION_KEY_PASSWORD`. Without them, **stable releases fail** (to avoid shipping an APK that cannot be updated in place); pre-releases are signed with a temporary debug key and the workflow shows a warning.
+
+**Update signing (one-time setup, required):** the app only installs releases signed with the project key, and the workflow **fails before building** when the key is not configured. Run `node scripts/generate_update_key.mjs`, paste the printed public key into `UPDATE_PUBLIC_KEY` (`src-tauri/src/updater.rs`) and register these repository secrets: `UPDATE_SIGNING_KEY` (the whole content of the generated `.pem` file) and `UPDATE_SIGNING_PASSPHRASE`. Keep a backup of both: if the key is lost, installed versions refuse new updates and users must download the next one manually.

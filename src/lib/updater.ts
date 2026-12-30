@@ -29,13 +29,13 @@ export interface UpdateAsset {
     size: number;
     isCompatible: boolean;
     type: 'installer' | 'portable' | 'other';
-    /** URL of SHA256SUMS.txt in the same release (required to apply portable updates). */
+    /** URL of SHA256SUMS.txt in the same release (required to install any update). */
     checksumsUrl?: string;
 }
 
-/** Thrown when a portable update fails integrity checks; `code` maps to an i18n key. */
+/** Thrown when an update fails integrity checks; `code` maps to an i18n key. */
 export class UpdateIntegrityError extends Error {
-    constructor(public code: 'checksum_mismatch' | 'checksum_missing' | 'invalid_asset', message: string) {
+    constructor(public code: 'checksum_mismatch' | 'checksum_missing' | 'signature_invalid' | 'invalid_asset', message: string) {
         super(message);
         this.name = 'UpdateIntegrityError';
     }
@@ -208,43 +208,50 @@ export async function downloadAndInstall(asset: UpdateAsset, onProgress?: (p: nu
             offset += chunk.length;
         }
 
-        if (asset.type === 'portable' && !isSafeAssetName(asset.name)) {
+        if (!isSafeAssetName(asset.name)) {
             throw new UpdateIntegrityError('invalid_asset', `Unexpected asset name: ${asset.name}`);
         }
-        if (asset.type === 'portable' && !asset.checksumsUrl) {
+        if (!asset.checksumsUrl) {
             throw new UpdateIntegrityError('checksum_missing', 'SHA256SUMS.txt not found in release');
         }
 
         const temp = await tempDir();
-        const safeName = asset.name.replace(/[\\/:]/g, '_');
-        const filePath = await join(temp, safeName);
+        const filePath = await join(temp, asset.name);
 
         await writeFile(filePath, data);
 
-        if (asset.type === 'portable') {
-            // The backend verifies SHA-256 against SHA256SUMS.txt and refuses to apply on mismatch.
-            // Never fall back to opening an unverified binary.
-            try {
+        // The backend checks the Ed25519 signature of SHA256SUMS.txt and the SHA-256 of the file, and
+        // refuses it on mismatch. Never fall back to opening an unverified binary.
+        try {
+            if (asset.type === 'portable') {
                 await invoke('apply_portable_update', {
                     tempDownloadPath: filePath,
                     assetName: asset.name,
                     checksumsUrl: asset.checksumsUrl
                 });
-            } catch (err) {
-                const msg = String(err);
-                if (msg.includes('UPDATE_CHECKSUM_MISMATCH')) {
-                    throw new UpdateIntegrityError('checksum_mismatch', msg);
-                }
-                if (msg.includes('UPDATE_CHECKSUM_MISSING')) {
-                    throw new UpdateIntegrityError('checksum_missing', msg);
-                }
-                if (msg.includes('UPDATE_CHECKSUM_INVALID_ASSET')) {
-                    throw new UpdateIntegrityError('invalid_asset', msg);
-                }
-                throw err;
+            } else {
+                await invoke('verify_update_asset', {
+                    assetName: asset.name,
+                    checksumsUrl: asset.checksumsUrl
+                });
             }
-        } else {
-            // Open the installer
+        } catch (err) {
+            const msg = String(err);
+            if (msg.includes('UPDATE_CHECKSUM_SIGNATURE')) {
+                throw new UpdateIntegrityError('signature_invalid', msg);
+            }
+            if (msg.includes('UPDATE_CHECKSUM_MISMATCH')) {
+                throw new UpdateIntegrityError('checksum_mismatch', msg);
+            }
+            if (msg.includes('UPDATE_CHECKSUM_MISSING')) {
+                throw new UpdateIntegrityError('checksum_missing', msg);
+            }
+            if (msg.includes('UPDATE_CHECKSUM_INVALID_ASSET')) {
+                throw new UpdateIntegrityError('invalid_asset', msg);
+            }
+            throw err;
+        }
+        if (asset.type !== 'portable') {
             await openPath(filePath);
         }
     } catch (e) {
